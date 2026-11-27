@@ -96,8 +96,8 @@ export default class ModalImport extends TranslatedComponent {
         }
 
         // Coriolis formats
-        if (ImportFormatsCoriolis.isDetailedExportFormat(importData)) {
-          this.setState(ImportFormatsCoriolis.shipFromDetailedFormat(importData));
+        if (ImportFormatsCoriolis.isAllShipsExportFormat(importData)) {
+          this.setState(ImportFormatsCoriolis.shipFromAllShipsFormat(importData));
           return;
         }
         if (ImportFormatsCoriolis.isSingleShipJsonFormat(importData)) {

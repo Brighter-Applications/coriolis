@@ -60,12 +60,12 @@ function validateBuild(shipId, code, name) {
 }
 
 /**
- * Test if importJSON matches our own Coriolis.io detailed export JSON format signature
+ * Test if importJSON matches our own Coriolis.io All Ships JSON format signature
  * @param importJson the JSON Object to check for a signature match
  * @returns {boolean} true if importJSON matches the signature, false otherwise
  */
-export function isDetailedExportFormat(importJson) {
-  return Boolean(importJson instanceof Array); // Must be Coriolis detailed export json (i.e. an array of ships in https://coriolis.io/schemas/ship-loadout/5.json format)
+export function isAllShipsExportFormat(importJson) {
+  return Boolean(importJson instanceof Array); // Must be Coriolis All Ships json (i.e. an array of ships in https://coriolis.io/schemas/ship-loadout/5.json format)
 }
 
 /**
@@ -90,7 +90,7 @@ export function isFullBackupFormat(importJson) { // Using Coriolis Backup JSON
  * Import an array of ship-loadout objects / builds
  * @param  {Array} importData  Array of ship-loadout JSON Schema builds
  */
-export function shipFromDetailedFormat(importData) {
+export function shipFromAllShipsFormat(importData) {
   let builds = {};
   for (let i = 0, l = importData.length; i < l; i++) {
     let build = detailedJsonToBuild(importData[i]);
@@ -107,7 +107,7 @@ export function shipFromDetailedFormat(importData) {
 
 export function shipFromSingleShipJsonFormat(importData) {
   const detailedFormat = [importData]; // Detailed format is an array of single ship formatted objects
-  const state = shipFromDetailedFormat(detailedFormat);
+  const state = shipFromAllShipsFormat(detailedFormat);
   state.singleBuild = true;
   return state;
 }
