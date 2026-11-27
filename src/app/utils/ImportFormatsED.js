@@ -32,7 +32,7 @@ export function isJournalFilesLoadoutEventFormat(importJson) {
 
 /**
  * Import a build direct from the Companion API
- * @param  {string} build JSON from the Companion API information
+ * @param  {string} importData JSON from the Companion API information
  * @throws {string} if parse/import fails
  */
 export function shipFromEdCompanionApiFormat(importData) {
