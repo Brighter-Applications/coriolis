@@ -211,7 +211,7 @@ export function findInternal(groupName, clss, rating, name) {
   for (let g in groups) {
     let group = groups[g];
     for (let i = 0, l = group.length; i < l; i++) {
-      if (group[i].class == clss && group[i].rating == rating && ((!name && !group[i].name) || group[i].name == name)) {
+      if (group[i].class == clss && group[i].rating == rating && (!name || group[i].name == name)) {
         return group[i];
       }
     }
