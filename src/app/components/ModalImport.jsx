@@ -11,6 +11,7 @@ import * as ImportFormatsEDSY from '../utils/ImportFormatsEDSY';
 import * as ImportFormatsInara from "../utils/ImportFormatsInara";
 import * as ImportFormatsED from "../utils/ImportFormatsED";
 import * as ImportFormatsCoriolis from "../utils/ImportFormatsCoriolis";
+import {isSltfFormat, shipFromSltfFormat} from "../utils/ImportFormatsCoriolis";
 
 /**
  * Import Modal
@@ -68,58 +69,65 @@ export default class ModalImport extends TranslatedComponent {
     });
 
     try {
+      if (ImportFormatsCoriolis.isSltfFormat(importString)) { // Coriolis SLTF header line found
+        this.setState(ImportFormatsCoriolis.shipFromSltfFormat(importString));
+        return;
+      }
+
       if (ImportFormatsEDSY.isTextFormat(importString)) { // EDSY Text ?
         this.setState(ImportFormatsEDSY.shipFromTextFormat(importString));
-      } else { // Assume the data is JSON
-        const importData = JSON.parse(importString);
-        if (!importData || typeof importData !== 'object') {
-          const errorString = 'Parsed JSON must be an object or array!';
-          console.log(errorString);
-          this.setState({ errorMsg: errorString });
-          return;
-        }
+        return;
+      }
 
-        // Inara SLEF format
-        if (ImportFormatsInara.isSlefFormat(importData)) {
-          this.setState(ImportFormatsInara.shipFromSlefFormat(importData));
-          return;
-        }
-
-        // Frontier/Elite Dangerous Companion API formats
-        if (ImportFormatsED.isCompanionApiSingleShipFormat(importData)) {
-          this.setState(ImportFormatsED.shipFromEdCompanionApiFormat(importData)); // Single ship definition
-          return;
-        }
-        if (ImportFormatsED.isCompanionApiFullDataFormat(importData)) {
-          this.setState(ImportFormatsED.shipFromEdCompanionApiFormat(importData.ship)); // Complete API dump
-          return;
-        }
-
-        // Coriolis formats
-        if (ImportFormatsCoriolis.isAllShipsExportFormat(importData)) {
-          this.setState(ImportFormatsCoriolis.shipFromAllShipsFormat(importData));
-          return;
-        }
-        if (ImportFormatsCoriolis.isSingleShipJsonFormat(importData)) {
-          this.setState(ImportFormatsCoriolis.shipFromSingleShipJsonFormat(importData));
-          return;
-        }
-        if (ImportFormatsCoriolis.isFullBackupFormat(importData)) {
-          this.setState(ImportFormatsCoriolis.backupFromFullBackupFormat(importData));
-          return;
-        }
-
-        // Frontier/Elite Dangerous game engine journal files loadout events format
-        if (ImportFormatsED.isJournalFilesLoadoutEventFormat(importData)) {
-          this.setState(ImportFormatsED.shipFromJournalFileLoadoutEventFormat(importData));
-          return;
-        }
-
-        const errorString = 'Provided data does not match any known signature!';
+      // Else: Assume the data is JSON
+      const importData = JSON.parse(importString);
+      if (!importData || typeof importData !== 'object') {
+        const errorString = 'Parsed JSON must be an object or array!';
         console.log(errorString);
         this.setState({ errorMsg: errorString });
         return;
       }
+
+      // Inara SLEF format
+      if (ImportFormatsInara.isSlefFormat(importData)) {
+        this.setState(ImportFormatsInara.shipFromSlefFormat(importData));
+        return;
+      }
+
+      // Frontier/Elite Dangerous Companion API formats
+      if (ImportFormatsED.isCompanionApiSingleShipFormat(importData)) {
+        this.setState(ImportFormatsED.shipFromEdCompanionApiFormat(importData)); // Single ship definition
+        return;
+      }
+      if (ImportFormatsED.isCompanionApiFullDataFormat(importData)) {
+        this.setState(ImportFormatsED.shipFromEdCompanionApiFormat(importData.ship)); // Complete API dump
+        return;
+      }
+
+      // Coriolis formats
+      if (ImportFormatsCoriolis.isAllShipsExportFormat(importData)) {
+        this.setState(ImportFormatsCoriolis.shipFromAllShipsFormat(importData));
+        return;
+      }
+      if (ImportFormatsCoriolis.isSingleShipJsonFormat(importData)) {
+        this.setState(ImportFormatsCoriolis.shipFromSingleShipJsonFormat(importData));
+        return;
+      }
+      if (ImportFormatsCoriolis.isFullBackupFormat(importData)) {
+        this.setState(ImportFormatsCoriolis.backupFromFullBackupFormat(importData));
+        return;
+      }
+
+      // Frontier/Elite Dangerous game engine journal files loadout events format
+      if (ImportFormatsED.isJournalFilesLoadoutEventFormat(importData)) {
+        this.setState(ImportFormatsED.shipFromJournalFileLoadoutEventFormat(importData));
+        return;
+      }
+
+      const errorString = 'Provided data does not match any known signature!';
+      console.log(errorString);
+      this.setState({ errorMsg: errorString });
+      return;
     } catch (e) {
       console.log(e);
       this.setState({ errorMsg: (typeof e == 'string') ? e : 'Could not parse the data!' });

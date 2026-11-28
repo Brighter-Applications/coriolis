@@ -4,6 +4,7 @@ import { fromDetailedBuild } from "../shipyard/Serializer";
 import Ship from "../shipyard/Ship";
 import { Ships } from 'coriolis-data/dist';
 import { Insurance } from '../shipyard/Constants';
+import * as CoriolisSltf from "./ImportFormatsCoriolis_SLTF";
 
 /**
  * Convert a ship-loadout JSON object to a Coriolis build
@@ -60,6 +61,15 @@ function validateBuild(shipId, code, name) {
 }
 
 /**
+ * Test if importString matches our own Coriolis.io single ship export JSON format signature
+ * @param importString the plain-text string to check for a signature match
+ * @returns {boolean} true if importString matches the signature, false otherwise
+ */
+export function isSltfFormat(importString) {
+  return CoriolisSltf.isSltfFormat(importString);
+}
+
+/**
  * Test if importJSON matches our own Coriolis.io All Ships JSON format signature
  * @param importJson the JSON Object to check for a signature match
  * @returns {boolean} true if importJSON matches the signature, false otherwise
@@ -84,6 +94,14 @@ export function isSingleShipJsonFormat(importJson) {
  */
 export function isFullBackupFormat(importJson) { // Using Coriolis Backup JSON
   return Boolean(importJson.builds !== null && importJson.comparisons && importJson.insurance !== null && importJson.shipDiscount !== null && importJson.moduleDiscount !== null);
+}
+
+/**
+ * Import a text build from Coriolis SLTF plain-text format
+ * @param  {string} importString The plain-text string in SLTF format
+ */
+export function shipFromSltfFormat(importString) {
+  return CoriolisSltf.shipFromSltfFormat(importString);
 }
 
 /**
