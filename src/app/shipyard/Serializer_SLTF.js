@@ -76,9 +76,9 @@ function capitalize(string) {
 function getModuleString(module, isWeapon = false) {
   if (module === null || module.getInfo()) return '-';
 
-  const moduleName = capitalize(translate(module.name || module.grp)); // TODO: see if we can update coriolis-data to make this cleaner
-  const size = module.grp === 'bh' ? '' : module.class;    // TODO: see if we can add the bulkhead module into coriolis-data, and eliminate this exception
-  const rating = module.grp === 'bh' ? '' : module.rating; // TODO: see if we can add the bulkhead module into coriolis-data, and eliminate this exception
+  const moduleName = module.ukName;
+  const size = module.grp === 'bh' ? '' : module.class;
+  const rating = module.grp === 'bh' ? '' : module.rating;
   const modifications = getModuleModificationsString(module);
   const mounting = isWeapon ? ' (' + getWeaponMounting(module) + ')': '';
 
@@ -118,7 +118,7 @@ function getSlotType(slot, type) {
 
 function getModuleModificationsString(module) {
   if (module.preEngineered) {
-    return '<Pre-engineered>';
+    return '<Pre-Engineered>';
   }
 
   if (module.blueprint && module.blueprint.grade) {
