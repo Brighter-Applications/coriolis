@@ -41,37 +41,7 @@ function escape(string, charactersToEscape) {
   return result;
 }
 
-function unescape(string, charactersToUnescape) {
-  let result = '';
-  let escaped = false;
 
-  for (const character of string) {
-    if (escaped) {
-      if (charactersToUnescape.includes(character)) {
-        result += character;
-      } else {
-        result += '\\';
-        result += character;
-      }
-      escaped = false;
-    } else if (character === '\\') {
-      escaped = true;
-    } else {
-      result += character;
-    }
-  }
-
-  if (escaped) { // Preserve any trailing backslash that wasn't escaping anything.
-    result += '\\';
-  }
-
-  return result;
-}
-
-function capitalize(string) {
-  if (!string) return '';
-  return string.replace(/\b[a-z]/gi, letter => letter.toUpperCase());
-}
 
 function getModuleString(module, isWeapon = false) {
   if (module === null || module.getInfo()) return '-';
