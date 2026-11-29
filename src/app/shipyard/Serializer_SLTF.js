@@ -137,18 +137,7 @@ function getUtilityModules(ship) {
   return getModuleStrings(modules, 'utility');
 }
 
-// TODO: build a SLEF -> SLTF (and inverse) function
-
 export function toSLTF(shipName, ship) {
-
-
-  const slefData = toSLEF(shipName, ship)[0].data;
-
-  console.log('slef', slefData);
-
-  console.log(ship);
-
-  const sltf = [];
 
   sltf.push('SLTF/1.0');
   sltf.push('Ship | ' + ship.name + ' <' + escape(sanitizeUtf8(shipName), '<>') + '>');
