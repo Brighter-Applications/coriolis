@@ -13,67 +13,58 @@ function getPlainTextLines(lines) {
 }
 
 /**
- * Get the type of ship, in lower case (i.e. 'sidewinder')
- * @param {string} line
- * @returns {string|null} The type of ship if found, null otherwise
+ * Get the part of a string that is enclosed by (non-escaped) < and > characters
+ * @param {string} str
+ * @returns {string}
  */
-function getShipType(line) {
-  const matches = line.match(/Ship \| ([^<]+)/)
-  return (matches ? matches[1].trim().toLowerCase() : null);
-}
+function getAngleBracketEnclosedString(str) {
+  let start = -1;
 
-/**
- * Get the name given to this ship build by the user
- * @param {string} line
- * @returns {string} The name of the ship, or an empty string otherwise
- */
-function getShipName(line) {
-  if (line.substring(0, 6).toLowerCase() !== 'ship |') return;
-
-  let start = 0;
-  for (let i = 6; i < line.length; i++) { // Find the first non-escaped '<' character
-    if (line[i] === '\\') {
-      i++; // Skip the escaped character
-    } else if (line[i] === '<') {
+  for (let i = 0; i < str.length; i++) { // Find the first non-escaped '<' character
+    if (str[i] === '\\') {
+      i++; // Skip the next (=escaped) character
+    } else if (str[i] === '<') {
       start = i + 1;
       break;
     }
   }
+
   if (start > 0) {
-    for (let i = start; i < line.length; i++) { // Find the first matching non-escaped '>' character
-      if (line[i] === '\\') {
-        i++; // Skip the escaped character
-      } else if (line[i] === '>') {
-        return unescape(line.slice(start, i), '<>');
+    for (let i = start; i < str.length; i++) { // Find the first matching non-escaped '>' character
+      if (str[i] === '\\') {
+        i++; // Skip the next (=escaped) character
+      } else if (str[i] === '>') {
+        return str.slice(start, i);
       }
     }
   }
+
   return '';
 }
 
 /**
  * Unescape given escaped characters in a string
- * @param {string} string The string to unescape
+ * @param {string} str The string to unescape
  * @param {string} charactersToUnescape The characters to unescape
  * @returns {string} The unescaped string
  */
-function unescape(string, charactersToUnescape) {
+function unescape(str, charactersToUnescape) {
   let result = '';
   let escaped = false;
 
-  for (const character of string) {
+  for (let i = 0; i < str.length; i++) {
     if (escaped) {
-      if (charactersToUnescape.includes(character)) {
-        result += character;
+      if (charactersToUnescape.includes(str[i])) {
+        result += str[i];
       } else {
         result += '\\';
-        result += character;
+        result += str[i];
       }
       escaped = false;
-    } else if (character === '\\') {
+    } else if (str[i] === '\\') {
       escaped = true;
     } else {
-      result += character;
+      result += str[i];
     }
   }
 
@@ -82,29 +73,6 @@ function unescape(string, charactersToUnescape) {
   }
 
   return result;
-}
-
-/**
- * Get the ship type, and ship object
- * @param {string} line
- * @returns {(string|Object)[]|null}
- */
-function getShip(line) {
-  const shipType = getShipType(line);
-  if (shipType === null) {
-    throw 'Unknown ship type "' + shipType + '"';
-  }
-
-  for (let ship in Ships) {
-    if (Ships[ship].properties.name.toLowerCase() === shipType) {
-      return [
-        ship.toLowerCase(), // The Elite: Dangerous name for this ship model, in lower case
-        Ships[ship],
-      ];
-    }
-  }
-
-  return null;
 }
 
 /**
@@ -137,6 +105,51 @@ function getModuleLinesByType(lines, type) {
 }
 
 /**
+ * Get the type of ship, in lower case (i.e. 'sidewinder')
+ * @param {string} line
+ * @returns {string|null} The type of ship if found, null otherwise
+ */
+function getShipType(line) {
+  const matches = line.match(/Ship \| ([^<]+)/);
+  if (!matches) {
+    throw 'Unknown ship type "' + shipType + '"';
+  }
+  return matches[1].trim().toLowerCase();
+}
+
+/**
+ * Get the name given to this ship build by the user
+ * @param {string} line
+ * @returns {string} The name of the ship, or an empty string otherwise
+ */
+function getShipName(line) {
+  if (line.substring(0, 6).toLowerCase() !== 'ship |') return '';
+  return unescape(getAngleBracketEnclosedString(line), '<>');
+}
+
+/**
+ * Get the ship type, and ship object
+ * @param {string} line
+ * @returns {(string|Object)[]|null}
+ */
+function getShip(line) {
+  const shipType = getShipType(line);
+  const shipName = getShipName(line);
+
+  for (let ship in Ships) {
+    if (Ships[ship].properties.name.toLowerCase() === shipType) {
+      return [
+        ship.toLowerCase(), // The Elite: Dangerous name for this ship model, in lower case
+        shipName,
+        Ships[ship],
+      ];
+    }
+  }
+
+  throw 'Could not find ship of type "' + shipType + '"';
+}
+
+/**
  * Get the slot type
  * @param {string} line
  * @returns {string}
@@ -161,6 +174,28 @@ function getModuleName(line) {
  */
 function getSlotSize(line) {
   return line.match(/^([a-z0-9]+)\s*\|/i)[1].toLowerCase().trim();
+}
+
+function getEngineeringNames(line) {
+  const str = getAngleBracketEnclosedString(line);
+
+  let index = -1; // position of the '+' character
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === '\\') {
+      i++; // Skip the escaped character
+    } else if (str[i] === '+') {
+      index = i;
+      break;
+    }
+  }
+
+  const blueprintNames = unescape((index >= 0 ? str.slice(0, index) : str), '<>+').trim() || null;
+  const experimentalEffect = unescape((index >= 0 ? str.slice(index + 1) : ''), '<>+').trim() || null;
+
+  return [
+    blueprintNames,
+    experimentalEffect
+  ];
 }
 
 /**
@@ -270,66 +305,6 @@ function getDefaultCoreModuleObject(shipData, slot, slotGroup, slotName) {
 }
 
 /**
- * Get a core slot module
- * @param {string} ship
- * @param {string} line
- * @param {object} shipData
- * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]|(string|{Slot: string, Item: string, On: boolean})[]}
- */
-function getCoreSlotModule(ship, line, shipData) {
-  const slot = getSlot(line);
-  const moduleName = getModuleName(line);
-
-  if (slot === 'arm') {
-    return [slot, getArmourModuleObject(ship, moduleName)];
-  }
-  return [slot, getCoreModuleObject(slot, moduleName, shipData)];
-}
-
-/**
- * Get all core modules as an array
- * @param {string} ship
- * @param {string} lines
- * @param {object} shipData
- * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]}
- */
-function getCoreModules(ship, lines, shipData) {
-  const slotToIndex = {arm: 0, ch: 1, pp: 2, thr: 3, fsd: 4, ls: 5, pd: 6, sen: 7, ft: 8};
-  const coreModuleLines = getModuleLinesByType(lines, 'core');
-
-  const coreModules = new Array(9).fill(null);
-  for (let i = 1; i < coreModuleLines.length; i++) {
-    const [slot, module] = getCoreSlotModule(ship, coreModuleLines[i], shipData);
-    coreModules[ slotToIndex[slot] ] = module;
-  }
-  coreModules[ slotToIndex['ch'] ] = getCargoHatchObject(); // the cargo hatch is always the exact same module
-
-  return coreModules;
-}
-
-/**
- * Get all the defined weapon module objects
- * @param lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
- */
-function getWeaponModules(lines) {
-  const slotsCount = {h: 0, l: 0, m: 0, s: 0};
-  const weaponModuleLines = getModuleLinesByType(lines, 'hardpoints');
-
-  const weaponModules = [];
-  for (let i = 1; i < weaponModuleLines.length; i++) {
-    const slot = getSlot(weaponModuleLines[i]);
-    const slotSize = getSlotSize(weaponModuleLines[i]);
-    const moduleName= getModuleName(weaponModuleLines[i]);
-    slotsCount[slotSize]++;
-
-    weaponModules.push(getWeaponModuleObject(slot, slotsCount[slotSize], moduleName));
-  }
-
-  return weaponModules;
-}
-
-/**
  * Get a weapon module object for a certain slot
  * @param slot
  * @param slotSizeCount
@@ -357,27 +332,6 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName) {
   }
 
   return null;
-}
-
-/**
- * Get all the defined utility module objects
- * @param {array} lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
- */
- function getUtilityModules(lines) {
-  const utilityModuleLines = getModuleLinesByType(lines, 'utility');
-
-  let slotCount = 0;
-  const utilityModules = [];
-  for (let i = 1; i < utilityModuleLines.length; i++) {
-    const slot = getSlot(utilityModuleLines[i]);
-    const moduleName= getModuleName(utilityModuleLines[i]);
-    slotCount++;
-
-    utilityModules.push(getUtilityModuleObject(slot, slotCount, moduleName));
-  }
-
-  return utilityModules;
 }
 
 /**
@@ -410,28 +364,6 @@ function getUtilityModuleObject(slot, slotCount, moduleName) {
 }
 
 /**
- * Get all the optional internal module objects
- * @param {array} lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
- */
-function getOptionalModules(lines) {
-  const optionalModuleLines = getModuleLinesByType(lines, 'optional');
-  let slotCount = 0;
-
-  const optionalModules = [];
-  for (let i = 1; i < optionalModuleLines.length; i++) {
-    const slot = getSlot(optionalModuleLines[i]);
-    const slotSize = getSlotSize(optionalModuleLines[i]).slice(1);
-    const moduleName= getModuleName(optionalModuleLines[i]);
-    slotCount++;
-
-    optionalModules.push(getOptionalModuleObject(slot, slotSize, slotCount, moduleName));
-  }
-
-  return optionalModules;
-}
-
-/**
  * Get a optional internal module object for a certain slot
  * @param {string} slot
  * @param {string} slotSize
@@ -458,6 +390,125 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName) {
   }
 
   return null;
+}
+
+function getEngineeringObject(line) {
+
+  /*
+  "Engineering": {
+    "BlueprintName": "ShieldGenerator_Reinforced",
+    "Level": 5,
+    "Quality": 1,
+    "ExperimentalEffect": "special_shield_thermic",
+    "Modifiers": [
+      // ...
+    ]
+  }
+  */
+
+}
+
+/**
+ * Get all core modules as an array
+ * @param {string} ship
+ * @param {string} lines
+ * @param {object} shipData
+ * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]}
+ */
+function getCoreModules(ship, lines, shipData) {
+  const slotToIndex = {arm: 0, ch: 1, pp: 2, thr: 3, fsd: 4, ls: 5, pd: 6, sen: 7, ft: 8};
+  const coreModuleLines = getModuleLinesByType(lines, 'core');
+
+  const coreModules = new Array(9).fill(null);
+  for (let i = 1; i < coreModuleLines.length; i++) {
+    const slot = getSlot(coreModuleLines[i]);
+    const moduleName = getModuleName(coreModuleLines[i]);
+
+
+
+    // const [blueprintNames, experimentalEffect] = getEngineeringNames(coreModuleLines[i]);
+    // console.log({
+    //   line: coreModuleLines[i],
+    //   blueprintNames: blueprintNames,
+    //   experimentalEffect: experimentalEffect,
+    // });
+
+
+
+    if (slot === 'arm') {
+      coreModules[ slotToIndex[slot] ] = getArmourModuleObject(ship, moduleName);
+    } else {
+      coreModules[ slotToIndex[slot] ] = getCoreModuleObject(slot, moduleName, shipData);
+    }
+  }
+  coreModules[ slotToIndex['ch'] ] = getCargoHatchObject(); // the cargo hatch is always the exact same module
+
+  return coreModules;
+}
+
+/**
+ * Get all the defined weapon module objects
+ * @param lines
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ */
+function getWeaponModules(lines) {
+  const slotsCount = {h: 0, l: 0, m: 0, s: 0};
+  const weaponModuleLines = getModuleLinesByType(lines, 'hardpoints');
+
+  const weaponModules = [];
+  for (let i = 1; i < weaponModuleLines.length; i++) {
+    const slot = getSlot(weaponModuleLines[i]);
+    const slotSize = getSlotSize(weaponModuleLines[i]);
+    const moduleName= getModuleName(weaponModuleLines[i]);
+    slotsCount[slotSize]++;
+
+    weaponModules.push(getWeaponModuleObject(slot, slotsCount[slotSize], moduleName));
+  }
+
+  return weaponModules;
+}
+
+/**
+ * Get all the defined utility module objects
+ * @param {array} lines
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ */
+ function getUtilityModules(lines) {
+  const utilityModuleLines = getModuleLinesByType(lines, 'utility');
+
+  let slotCount = 0;
+  const utilityModules = [];
+  for (let i = 1; i < utilityModuleLines.length; i++) {
+    const slot = getSlot(utilityModuleLines[i]);
+    const moduleName= getModuleName(utilityModuleLines[i]);
+    slotCount++;
+
+    utilityModules.push(getUtilityModuleObject(slot, slotCount, moduleName));
+  }
+
+  return utilityModules;
+}
+
+/**
+ * Get all the optional internal module objects
+ * @param {array} lines
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ */
+function getOptionalModules(lines) {
+  const optionalModuleLines = getModuleLinesByType(lines, 'optional');
+  let slotCount = 0;
+
+  const optionalModules = [];
+  for (let i = 1; i < optionalModuleLines.length; i++) {
+    const slot = getSlot(optionalModuleLines[i]);
+    const slotSize = getSlotSize(optionalModuleLines[i]).slice(1);
+    const moduleName= getModuleName(optionalModuleLines[i]);
+    slotCount++;
+
+    optionalModules.push(getOptionalModuleObject(slot, slotSize, slotCount, moduleName));
+  }
+
+  return optionalModules;
 }
 
 function getAllModules(ship, lines, shipData) {
@@ -488,26 +539,17 @@ export function isSltfFormat(importString) {
  */
 export function shipFromSltfFormat(importString) {
   const lines = getPlainTextLines(importString);
-
-  const slef = {
-    header: {appName: 'Coriolis', appVersion: '1.0',appURL: 'https://coriolis.io/',},
-    data: {Ship: null, ShipName: null, Modules: null,}
-  };
-
-  const [ship, shipData] = getShip(lines[1]);
-  if (ship === null) {
-    throw 'Could not match ship of type "' + ship + '"';
-  }
-  slef.data.Ship = ship;
-  slef.data.ShipName = getShipName(lines[1]);
-
+  const [ship, shipName, shipData] = getShip(lines[1]);
   const modules = getAllModules(ship, lines, shipData);
-  if (modules.length === 0) {
-    throw 'Could not match any modules';
-  }
-  slef.data.Modules = modules;
 
-  console.log([slef]); // TODO: REMOVE ME!!!
+  console.log(modules); // TODO: REMOVE ME!!!
 
-  return shipFromSlefFormat([slef]);// SLEF expects an array of one or more builds
+  return shipFromSlefFormat([{
+    header: {appName: 'Coriolis', appVersion: '1.0',appURL: 'https://coriolis.io/'},
+    data: {
+      Ship: ship,
+      ShipName: shipName,
+      Modules: modules,
+    },
+  }]);
 }
