@@ -63,14 +63,26 @@ function getWeaponMounting(module) {
       return 'Gimballed'
     case 'T':
       return 'Turreted'
-    default:
-      return ''; // TODO: should we throw an Exception?
   }
+  throw 'Unknown weapon mount type';
 }
 
+/**
+ * Get the module represented as a string
+ * @param {array} slots
+ * @param {string} type
+ * @returns {array}
+ */
 function getModuleStrings(slots, type) {
   const isWeapon = (type === 'weapon');
-  return slots.map(slot => getSlotType(slot, type) + ' | ' + getModuleString(slot.m, isWeapon));
+  const isOptional =  (type === 'optional');
+
+  const moduleStrings = slots.map(slot => getSlotType(slot, type) + ' | ' + getModuleString(slot.m, isWeapon));
+
+  if (isOptional) {
+    return moduleStrings.slice(0, -1); // Skip the (Advanced) Planetary Approach Suite module
+  }
+  return moduleStrings;
 }
 
 function getSlotType(slot, type) {
@@ -81,9 +93,8 @@ function getSlotType(slot, type) {
       return ['U', 'S', 'M', 'L', 'H'][slot.maxClass];
     case 'utility':
       return 'U';
-    default:
-      throw('Unknown value for type parameter');
   }
+  throw('Unknown value for type parameter');
 }
 
 function getModuleModificationsString(module) {
