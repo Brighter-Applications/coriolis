@@ -111,9 +111,9 @@ function getModuleModificationsString(module) {
 
   if (module.blueprint && module.blueprint.grade) {
     const blueprint = module.blueprint.name + ' G' + module.blueprint.grade;
-    const experimentalEffect = module.blueprint.special ? ' + ' + module.blueprint.special.name : '';
+    const experimentalEffect = module.blueprint.special ? module.blueprint.special.name : '';
 
-    return '<' + escape(blueprint + experimentalEffect, '<>') + '>';
+    return '<' + escape(blueprint, '<>+') +  ' + ' + escape(experimentalEffect, '<>+') + '>';
   }
 
   return '';
@@ -177,6 +177,7 @@ function getUtilityModules(ship) {
  * @returns {*}
  */
 export function toSLTF(shipName, ship) {
+  const sltf = [];
 
   sltf.push('SLTF/1.0');
   sltf.push('Ship | ' + ship.name + ' <' + escape(sanitizeUtf8(shipName), '<>') + '>');
