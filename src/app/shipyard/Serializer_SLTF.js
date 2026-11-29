@@ -1,9 +1,10 @@
-
-import { toSLEF } from './Serializer';
-
-
 const CRLN = '\r\n';
 
+/**
+ * Make sure the string is valid UTF8
+ * @param {string} string
+ * @returns {string}
+ */
 function sanitizeUtf8(string) {
   if (typeof string !== 'string') return '';
 
@@ -27,6 +28,12 @@ function sanitizeUtf8(string) {
   return result;
 }
 
+/**
+ * Escape given characters in a string with a \
+ * @param {string} string The string containing characters to escape
+ * @param {string} charactersToEscape The characters to escape
+ * @returns {string} The escaped string
+ */
 function escape(string, charactersToEscape) {
   let result = '';
 
@@ -40,48 +47,46 @@ function escape(string, charactersToEscape) {
   return result;
 }
 
-function getModuleString(module, isWeapon = false) {
+/**
+ * Get a string describing a fitted module
+ * @param {object} module The module object from coriolis-data
+ * @returns {string}
+ */
+function getModuleString(module) {
   if (module === null || module.getInfo()) return '-';
+
+  const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
 
   const moduleName = module.ukName;
   const size = module.grp === 'bh' ? '' : module.class;
   const rating = module.grp === 'bh' ? '' : module.rating;
   const modifications = getModuleModificationsString(module);
-  const mounting = isWeapon ? ' (' + getWeaponMounting(module) + ')': '';
+  const mounting = module.mount ? ' (' + mountToMount[module] + ')': '';
 
   return (size + rating + ' ' + moduleName + mounting + ' ' + modifications).trim();
-}
-
-function getWeaponMounting(module) {
-  switch (module.mount) {
-    case 'F':
-      return 'Fixed'
-    case 'G':
-      return 'Gimballed'
-    case 'T':
-      return 'Turreted'
-  }
-  throw 'Unknown weapon mount type';
 }
 
 /**
  * Get the module represented as a string
  * @param {array} slots
  * @param {string} type
- * @returns {array}
+ * @returns {{string}[]}
  */
 function getModuleStrings(slots, type) {
-  const isWeapon = (type === 'weapon');
-  const isOptional =  (type === 'optional');
+  const moduleStrings = slots.map(slot => getSlotType(slot, type) + ' | ' + getModuleString(slot.m));
 
-  const moduleStrings = slots.map(slot => getSlotType(slot, type) + ' | ' + getModuleString(slot.m, isWeapon));
-
-  if (isOptional) {
+  if (type === 'optional') {
     return moduleStrings.slice(0, -1); // Skip the (Advanced) Planetary Approach Suite module
   }
   return moduleStrings;
 }
 
+/**
+ * Get the type of slot represented as a string
+ * @param {string} slot
+ * @param {string} type
+ * @returns {string}
+ */
 function getSlotType(slot, type) {
   switch (type) {
     case 'optional':
@@ -94,6 +99,11 @@ function getSlotType(slot, type) {
   throw('Unknown value for type parameter');
 }
 
+/**
+ * Get the modifications (Blueprint + Expirimental) represented as a string
+ * @param {object} module
+ * @returns {string}
+ */
 function getModuleModificationsString(module) {
   if (module.preEngineered) {
     return '<Pre-Engineered>';
@@ -109,6 +119,11 @@ function getModuleModificationsString(module) {
   return '';
 }
 
+/**
+ * Get the array of core modules, each represented as a string, for this ship
+ * @param {object} ship
+ * @returns {{string}[]}
+ */
 function getCoreModules(ship) {
   const core = [];
   core.push('ARM | ' + getModuleString(ship.bulkheads.m));
@@ -121,22 +136,46 @@ function getCoreModules(ship) {
   core.push('FT  | ' + getModuleString(ship.standard[6].m));
   return core;
 }
+
+/**
+ * Get the array of optional internal modules, each represented as a string, for this ship
+ * @param ship
+ * @returns{{string}[]}
+ */
 function getOptionalModules(ship) {
   const modules = ship.internal;
 
   return getModuleStrings(modules, 'optional');
 }
+
+/**
+ * Get the array of weapon modules, each represented as a string, for this ship
+ * @param ship
+ * @returns{{string}[]}
+ */
 function getWeaponModules(ship) {
   const modules = ship.hardpoints.filter(item => item.isUtilityMount === false);
 
   return getModuleStrings(modules, 'weapon');
 }
+
+/**
+ * Get the array of utility modules, each represented as a string, for this ship
+ * @param ship
+ * @returns{{string}[]}
+ */
 function getUtilityModules(ship) {
   const modules = ship.hardpoints.filter(item => item.isUtilityMount === true);
 
   return getModuleStrings(modules, 'utility');
 }
 
+/**
+ * Serialize a ship into SLTF format
+ * @param {string} shipName
+ * @param {object} ship
+ * @returns {*}
+ */
 export function toSLTF(shipName, ship) {
 
   sltf.push('SLTF/1.0');
