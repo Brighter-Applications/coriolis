@@ -1,9 +1,8 @@
 
-import { getLanguage } from '../i18n/Language';
+import { toSLEF } from './Serializer';
 
 
 const CRLN = '\r\n';
-const translate = getLanguage('en').translate;
 
 function sanitizeUtf8(string) {
   if (typeof string !== 'string') return '';
@@ -41,8 +40,6 @@ function escape(string, charactersToEscape) {
   return result;
 }
 
-
-
 function getModuleString(module, isWeapon = false) {
   if (module === null || module.getInfo()) return '-';
 
@@ -52,7 +49,7 @@ function getModuleString(module, isWeapon = false) {
   const modifications = getModuleModificationsString(module);
   const mounting = isWeapon ? ' (' + getWeaponMounting(module) + ')': '';
 
-  return (size + rating + ' ' + escape(moduleName + mounting, '<>') + ' ' + modifications).trim();
+  return (size + rating + ' ' + moduleName + mounting + ' ' + modifications).trim();
 }
 
 function getWeaponMounting(module) {
@@ -103,10 +100,10 @@ function getModuleModificationsString(module) {
   }
 
   if (module.blueprint && module.blueprint.grade) {
-    const blueprint = escape(module.blueprint.name, '<>') + ' G' + module.blueprint.grade;
+    const blueprint = module.blueprint.name + ' G' + module.blueprint.grade;
     const experimentalEffect = module.blueprint.special ? ' + ' + module.blueprint.special.name : '';
 
-    return '<' + blueprint + experimentalEffect + '>';
+    return '<' + escape(blueprint + experimentalEffect, '<>') + '>';
   }
 
   return '';
@@ -144,12 +141,17 @@ function getUtilityModules(ship) {
 
 export function toSLTF(shipName, ship) {
 
+
+  const slefData = toSLEF(shipName, ship)[0].data;
+
+  console.log('slef', slefData);
+
   console.log(ship);
 
   const sltf = [];
 
   sltf.push('SLTF/1.0');
-  sltf.push('Ship | ' + escape(ship.name, '<>') + ' <' + escape(sanitizeUtf8(shipName), '<>') + '>');
+  sltf.push('Ship | ' + ship.name + ' <' + escape(sanitizeUtf8(shipName), '<>') + '>');
   sltf.push('');
   sltf.push('[Core]');
   sltf.push(...getCoreModules(ship));
