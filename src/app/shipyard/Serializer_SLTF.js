@@ -57,7 +57,7 @@ function getModuleString(module) {
 
   const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
 
-  const moduleName = module.ukName;
+  const moduleName = getModuleName(module);
   const size = module.grp === 'bh' ? '' : module.class;
   const rating = module.grp === 'bh' ? '' : module.rating;
   const modifications = getModuleModificationsString(module);
@@ -97,6 +97,15 @@ function getSlotType(slot, type) {
       return 'U';
   }
   throw('Unknown value for type parameter');
+}
+
+/**
+ * Get the (Official FDev, UK locale) name for this module
+ * @param module
+ * @returns {string}
+ */
+function getModuleName(module) {
+  return module.ukName + (module.preEngineered ? ' (Pre-Engineered)' : ''); // Unlike FDev, we add a ' ' (=space) character between the module name and the '(' character
 }
 
 /**
