@@ -450,6 +450,52 @@ export function setPercent(ship, m, percent) {
   setQualityCB(m.blueprint, mult, (featureName, value) => ship.setModification(m, featureName, value));
 }
 
+
+/**
+ * Returns the worst and best values from a pair of feature values.
+ * @param {[number, number]} featureValues The two bounding values for the feature, in any order
+ * @param {boolean} higherIsBetter True if higher values are better, false if lower values are better
+ * @returns {{worst: number, best: number}} The worst and best values
+ */
+function getWorstAndBest(featureValues, higherIsBetter)
+{
+  // Copy the array before sorting. sort() reorders the array in place, and we don't want to change the caller's featureValues.
+  const [worst, best] = [...featureValues].sort((a, b) => higherIsBetter ? a - b : b - a);
+  return { worst, best };
+}
+
+/**
+ * Scales a feature value between its worst and best possible values. The two values in featureValues can be in any order.
+ * The worst and best values are determined by higherIsBetter. The input array is not modified.
+ * @param {[number, number]} featureValues The two bounding values for the feature, in any order
+ * @param {boolean} higherIsBetter True if higher values are better, false if lower values are better
+ * @param {number} qualityFactor A value from 0 to 1. 0 returns the worst value and 1 returns the best
+ * @returns {number} The value found by linear interpolation between the worst and best values
+ */
+function scaleModificationsValue(featureValues, higherIsBetter, qualityFactor)
+{
+  const { worst, best } = getWorstAndBest(featureValues, higherIsBetter);
+  return worst + ((best - worst) * qualityFactor);
+}
+
+/**
+ * Scales a feature value into a percentage between its worst (0) and best (100) values.
+ * @param {[number, number]} featureValues The two bounding values for the feature, in any order
+ * @param {boolean} higherIsBetter True if higher values are better, false if lower values are better
+ * @param {number} value The feature value to convert
+ * @returns {number} The rounded percentage, where 0 is the worst value and 100 is the best
+ */
+function scaleModificationsPercent(featureValues, higherIsBetter, value)
+{
+  const { worst, best } = getWorstAndBest(featureValues, higherIsBetter);
+
+  if (best === worst) { // No range to measure against, so the value is both worst and best.
+    return 100;
+  }
+
+  return Math.round((value - worst) / (best - worst) * 100);
+}
+
 /**
  * Sets the blueprint quality and fires a callback for each property affected.
  * @param {Object}   blueprint  The ship for which to perform the modifications
@@ -474,21 +520,7 @@ export function setQualityCB(blueprint, quality, cb) {
       continue;
     }
 
-    if (modification.higherbetter) {
-      // Higher is better, but is this making it better or worse?
-      if (features[featureName][0] < 0 || (features[featureName][0] === 0 && features[featureName][1] < 0)) {
-        value = features[featureName][1] + ((features[featureName][0] - features[featureName][1]) * quality);
-      } else {
-        value = features[featureName][0] + ((features[featureName][1] - features[featureName][0]) * quality);
-      }
-    } else {
-      // Higher is worse, but is this making it better or worse?
-      if (features[featureName][0] < 0 || (features[featureName][0] === 0 && features[featureName][1] < 0)) {
-        value = features[featureName][0] + ((features[featureName][1] - features[featureName][0]) * quality);
-      } else {
-        value = features[featureName][1] + ((features[featureName][0] - features[featureName][1]) * quality);
-      }
-    }
+    value = scaleModificationsValue(features[featureName], modification.higherbetter, quality);
 
     if (modification.type == 'percentage') {
       value = value * 10000;
@@ -527,26 +559,11 @@ export function getPercent(m) {
     }
 
     let value = _getValue(m, featureName);
-    let mult;
-    if (Modifications.modifications[featureName].higherbetter) {
-      // Higher is better, but is this making it better or worse?
-      if (features[featureName][0] < 0 || (features[featureName][0] === 0 && features[featureName][1] < 0)) {
-        mult = Math.round((value - features[featureName][1]) / (features[featureName][0] - features[featureName][1]) * 100);
-      } else {
-        mult = Math.round((value - features[featureName][0]) / (features[featureName][1] - features[featureName][0]) * 100);
-      }
-    } else {
-      // Higher is worse, but is this making it better or worse?
-      if (features[featureName][0] < 0 || (features[featureName][0] === 0 && features[featureName][1] < 0)) {
-        mult = Math.round((value - features[featureName][0]) / (features[featureName][1] - features[featureName][0]) * 100);
-      } else {
-        mult = Math.round((value - features[featureName][1]) / (features[featureName][0] - features[featureName][1]) * 100);
-      }
-    }
+    const mult = scaleModificationsPercent(features[featureName], Modifications.modifications[featureName].higherbetter, value);
 
-    if (result && result != mult) {
+    if (result && result !== mult) {
       return null;
-    } else if (result != mult) {
+    } else if (result !== mult) {
       result = mult;
     }
   }
