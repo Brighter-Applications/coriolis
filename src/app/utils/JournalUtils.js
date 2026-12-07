@@ -1,5 +1,5 @@
 import Ship from '../shipyard/Ship';
-import { HARDPOINT_NUM_TO_CLASS, shipModelFromJson } from './CompanionApiUtils';
+import { HARDPOINT_NUM_TO_CLASS, shipModelFromJson, shipSlots } from './CompanionApiUtils';
 import { Ships } from 'coriolis-data/dist';
 import Module from '../shipyard/Module';
 import { Modules } from 'coriolis-data/dist';
@@ -111,7 +111,7 @@ export function shipFromLoadoutJSON(json) {
       // Cargo Hatch.
       case 'cargohatch':
         ship.cargoHatch.enabled = module.On;
-        ship.cargoHatch.priority = module.Priority;
+        ship.cargoHatch.priority = module.Priority !== undefined ? module.Priority : 0;
         break;
       // Add the bulkheads
       case 'armour': {
@@ -149,7 +149,7 @@ export function shipFromLoadoutJSON(json) {
         }
         ship.use(ship.standard[0], powerplant, true);
         ship.standard[0].enabled = module.On;
-        ship.standard[0].priority = module.Priority;
+        ship.standard[0].priority = module.Priority !== undefined ? module.Priority : 0;
         if (module.Engineering) _addModifications(powerplant, module.Engineering.Modifiers, module.Engineering.Quality, module.Engineering.BlueprintName, module.Engineering.Level, module.Engineering.ExperimentalEffect);
         break;
       case 'mainengines':
@@ -162,7 +162,7 @@ export function shipFromLoadoutJSON(json) {
         }
         ship.use(ship.standard[1], thrusters, true);
         ship.standard[1].enabled = module.On;
-        ship.standard[1].priority = module.Priority;
+        ship.standard[1].priority = module.Priority !== undefined ? module.Priority : 0;
         if (module.Engineering) _addModifications(thrusters, module.Engineering.Modifiers, module.Engineering.Quality, module.Engineering.BlueprintName, module.Engineering.Level, module.Engineering.ExperimentalEffect);
         break;
       case 'frameshiftdrive':
@@ -175,7 +175,7 @@ export function shipFromLoadoutJSON(json) {
         }
         ship.use(ship.standard[2], frameshiftdrive, true);
         ship.standard[2].enabled = module.On;
-        ship.standard[2].priority = module.Priority;
+        ship.standard[2].priority = module.Priority !== undefined ? module.Priority : 0;
         if (module.Engineering)  _addModifications(frameshiftdrive, module.Engineering.Modifiers, module.Engineering.Quality, module.Engineering.BlueprintName, module.Engineering.Level, module.Engineering.ExperimentalEffect);
         break;
       case 'lifesupport':
@@ -188,7 +188,7 @@ export function shipFromLoadoutJSON(json) {
         }
         ship.use(ship.standard[3], lifesupport, true);
         ship.standard[3].enabled = module.On === true;
-        ship.standard[3].priority = module.Priority;
+        ship.standard[3].priority = module.Priority !== undefined ? module.Priority : 0;
         if (module.Engineering) _addModifications(lifesupport, module.Engineering.Modifiers, module.Engineering.Quality, module.Engineering.BlueprintName, module.Engineering.Level, module.Engineering.ExperimentalEffect);
         break;
       case 'powerdistributor':
@@ -201,7 +201,7 @@ export function shipFromLoadoutJSON(json) {
         }
         ship.use(ship.standard[4], powerdistributor, true);
         ship.standard[4].enabled = module.On;
-        ship.standard[4].priority = module.Priority;
+        ship.standard[4].priority = module.Priority !== undefined ? module.Priority : 0;
         if (module.Engineering) _addModifications(powerdistributor, module.Engineering.Modifiers, module.Engineering.Quality, module.Engineering.BlueprintName, module.Engineering.Level, module.Engineering.ExperimentalEffect);
         break;
       case 'radar':
@@ -214,7 +214,7 @@ export function shipFromLoadoutJSON(json) {
         }
         ship.use(ship.standard[5], sensors, true);
         ship.standard[5].enabled = module.On;
-        ship.standard[5].priority = module.Priority;
+        ship.standard[5].priority = module.Priority !== undefined ? module.Priority : 0;
         if (module.Engineering) _addModifications(sensors, module.Engineering.Modifiers, module.Engineering.Quality, module.Engineering.BlueprintName, module.Engineering.Level, module.Engineering.ExperimentalEffect);
         break;
       case 'fueltank':
@@ -235,6 +235,8 @@ export function shipFromLoadoutJSON(json) {
       let hardpoint;
       let hardpointArrayNum = 0;
       const classSlotCounters = {};
+      const ssHardpoints = shipSlots(shipModel, 'hardpoints');
+      const useAuthoritativeHp = ssHardpoints && ssHardpoints.length === shipTemplate.slots.hardpoints.length;
       for (let i in shipTemplate.slots.hardpoints) {
         const slotDef = shipTemplate.slots.hardpoints[i];
         const hardpointClassNum = typeof slotDef === 'object' ? slotDef.class : slotDef;
@@ -243,13 +245,16 @@ export function shipFromLoadoutJSON(json) {
         let hardpointSlotNum = classSlotCounters[hardpointClassNum];
 
         // If the ship is the T8, skip SmallHardpoint3
-        if (shipModel === 'type_8_transport' && hardpointClassNum === 1 && hardpointSlotNum === 3) {
+        if (!useAuthoritativeHp && shipModel === 'type_8_transport' && hardpointClassNum === 1 && hardpointSlotNum === 3) {
           classSlotCounters[hardpointClassNum]++;
           hardpointSlotNum = classSlotCounters[hardpointClassNum];
         }
 
-        // Construct the slot name (e.g. "LargeMiningHardpoint1" or "MediumHardpoint3")
-        const hardpointName = HARDPOINT_NUM_TO_CLASS[hardpointClassNum] + slotNamePrefix + 'Hardpoint' + hardpointSlotNum;
+        // Prefer the authoritative ship-slots.json name; otherwise reconstruct
+        // (e.g. "LargeMiningHardpoint1" or "MediumHardpoint3").
+        const hardpointName = useAuthoritativeHp
+          ? ssHardpoints[i].name
+          : HARDPOINT_NUM_TO_CLASS[hardpointClassNum] + slotNamePrefix + 'Hardpoint' + hardpointSlotNum;
         const hardpointSlot = json.Modules.find(elem => elem.Slot.toLowerCase() === hardpointName.toLowerCase());
         if (!hardpointSlot) {
           // This can happen with old imports that don't contain new hardpoints
@@ -269,11 +274,11 @@ export function shipFromLoadoutJSON(json) {
             }
             ship.use(ship.hardpoints[hardpointArrayNum], hardpoint, true);
             ship.hardpoints[hardpointArrayNum].enabled = hardpointSlot.On;
-            ship.hardpoints[hardpointArrayNum].priority = hardpointSlot.Priority;
+            ship.hardpoints[hardpointArrayNum].priority = hardpointSlot.Priority !== undefined ? hardpointSlot.Priority : 0;
           } else {
             ship.use(ship.hardpoints[hardpointArrayNum], hardpoint, true);
             ship.hardpoints[hardpointArrayNum].enabled = hardpointSlot.On;
-            ship.hardpoints[hardpointArrayNum].priority = hardpointSlot.Priority;
+            ship.hardpoints[hardpointArrayNum].priority = hardpointSlot.Priority !== undefined ? hardpointSlot.Priority : 0;
             modsToAdd.push({ coriolisMod: hardpoint, json: hardpointSlot });
           }
         }
@@ -281,6 +286,12 @@ export function shipFromLoadoutJSON(json) {
       }
     }
   }
+
+  // Preferred path: resolve each internal slot's journal name from the authoritative
+  // ship-slots.json index (same order as shipTemplate.slots.internal). Falls back to
+  // the legacy reconstruction (incl. per-ship skip rules) when unavailable.
+  const ssInternal = shipSlots(shipModel, 'internal');
+  const useAuthoritative = ssInternal && ssInternal.length === shipTemplate.slots.internal.length;
 
   let internalSlotNum = 1;
   // If the ship is a T9, we have to start the internalSlotNum at 0
@@ -291,6 +302,7 @@ export function shipFromLoadoutJSON(json) {
   let cargoSlotNum = 1;
   let limpetSlotNum = 1;
   let fighterSlotNum = 1;
+  let passengerSlotNum = 1;
   for (let i in shipTemplate.slots.internal) {
     if (!shipTemplate.slots.internal.hasOwnProperty(i)) {
       continue;
@@ -303,10 +315,14 @@ export function shipFromLoadoutJSON(json) {
     const isCargo = slotName === 'Cargo';
     const isLimpets = slotName === 'Limpets';
     const isFighter = slotName === 'Fighter';
+    const isPassenger = slotName === 'MkIIPassenger';
 
     // Named slots have their own naming conventions separate from the standard SlotNN_SizeN pattern
     let internalSlot = null;
-    if (isMilitary) {
+    if (useAuthoritative) {
+        const internalName = ssInternal[i].name;
+        internalSlot = json.Modules.find(elem => elem.Slot.toLowerCase() === internalName.toLowerCase());
+    } else if (isMilitary) {
         const internalName = 'Military0' + militarySlotNum;
         internalSlot = json.Modules.find(elem => elem.Slot.toLowerCase() === internalName.toLowerCase());
         militarySlotNum++;
@@ -325,11 +341,15 @@ export function shipFromLoadoutJSON(json) {
         const internalName = 'FighterBay0' + fighterSlotNum;
         internalSlot = json.Modules.find(elem => elem.Slot.toLowerCase() === internalName.toLowerCase());
         fighterSlotNum++;
+    } else if (isPassenger) {
+        const internalName = 'Passenger0' + passengerSlotNum;
+        internalSlot = json.Modules.find(elem => elem.Slot.toLowerCase() === internalName.toLowerCase());
+        passengerSlotNum++;
     } else {
         // Some ships skip internal slot indexes because military/restricted slots occupy those numbers in the journal
         // Anaconda skips 12 and 13, Dropship skips 7 and 8, T9 skips 9 and 10, T10 skips 9 and 10, Vulture skips 4
         if ((internalSlotNum === 11 && shipModel === 'anaconda') ||
-            (internalSlotNum === 7 && shipModel === 'federation_dropship') ||
+            (internalSlotNum === 7 && shipModel === 'federal_dropship') ||
             (internalSlotNum === 9 && shipModel === 'type_9_heavy') ||
             (internalSlotNum === 9 && shipModel === 'type_10_defender')) {
           internalSlotNum += 2;
@@ -349,6 +369,13 @@ export function shipFromLoadoutJSON(json) {
 
     if (!internalSlot) {
       // This can happen with old imports that don't contain new slots
+      // Default PAS slot to Advanced Planetary Approach Suite (Odyssey)
+      if (isPlanetary) {
+        let apas = _moduleFromFdName('int_planetapproachsuite_advanced');
+        if (apas) {
+          ship.use(ship.internal[i], apas, true);
+        }
+      }
     } else {
       const internalJson = internalSlot;
       let internal = _moduleFromFdName(internalJson.Item);
@@ -371,13 +398,13 @@ export function shipFromLoadoutJSON(json) {
         internal = _moduleFromFdName('Int_Missing_Module');
         ship.use(ship.internal[i], internal, true);
         ship.internal[i].enabled = internalJson.On === true;
-        ship.internal[i].priority = internalJson.Priority;
+        ship.internal[i].priority = internalJson.Priority !== undefined ? internalJson.Priority : 0;
         //throw 'Unknown internal module: "' + module.Item + '"';
       }
       else {
         ship.use(ship.internal[i], internal, true);
         ship.internal[i].enabled = internalJson.On === true;
-        ship.internal[i].priority = internalJson.Priority;
+        ship.internal[i].priority = internalJson.Priority !== undefined ? internalJson.Priority : 0;
         modsToAdd.push({ coriolisMod: internal, json: internalSlot });
       }
     }

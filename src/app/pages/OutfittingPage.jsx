@@ -11,6 +11,11 @@ import * as _ from 'lodash';
 import { toDetailedBuild, toSLEF } from '../shipyard/Serializer';
 import { outfitURL } from '../utils/UrlGenerators';
 import {
+  buildControlString,
+  sanitisePips,
+  splitControlString
+} from '../utils/ControlCode';
+import {
   FloppyDisk,
   Bin,
   Switch,
@@ -39,7 +44,7 @@ import ModalExport from '../components/ModalExport';
 import ModalPermalink from '../components/ModalPermalink';
 import ModalShoppingList from '../components/ModalShoppingList';
 import ModalBuildLink from '../components/ModalBuildLink';
-import { syncSingleBuild } from '../utils/BuildSync';
+import { syncSingleBuild, deleteSyncedBuild } from '../utils/BuildSync';
 
 /**
  * Document Title Generator
@@ -152,7 +157,9 @@ export default class OutfittingPage extends Page {
       engagementRange,
       useResponsiveSummary,
       statBarCollapsed: false,
-      outfittingCollapsed: false
+      outfittingCollapsed: false,
+      analysisCollapsed: false,
+      buildActionsOpen: false
     };
   }
 
@@ -233,15 +240,13 @@ export default class OutfittingPage extends Page {
       const parts = code.split('.');
       if (parts.length >= 5) {
         // We have control information in the code
-        const control = LZString.decompressFromBase64(
-          Utils.fromUrlSafe(parts[4])
-        ).split('/');
+        const control = splitControlString(
+          LZString.decompressFromBase64(Utils.fromUrlSafe(parts[4]))
+        );
+        // Pips are sanitised after the multi-crew values have been read, below
         sys = parseFloat(control[0]);
         eng = parseFloat(control[1]);
         wep = parseFloat(control[2]);
-        if (sys + eng + wep > 6) {
-          sys = eng = wep = 2;
-        }
         boost = control[3] == 1 ? true : false;
         fuel = parseFloat(control[4]) || fuel;
         cargo = parseInt(control[5]) || cargo;
@@ -422,11 +427,20 @@ export default class OutfittingPage extends Page {
       opponentBuild,
       engagementRange
     } = this.state;
-    const code = `${sys}/${eng}/${wep}/${boost ? 1 : 0}/${fuel ||
-      this.state.fuel}/${cargo || this.state.cargo}/${opponent.id}/${
-      opponentBuild ? opponentBuild : ''
-    }/${engagementRange}/${mcSys}/${mcEng}/${mcWep}`;
-    return code;
+    return buildControlString({
+      sys,
+      eng,
+      wep,
+      boost,
+      fuel: fuel || this.state.fuel,
+      cargo: cargo || this.state.cargo,
+      opponentId: opponent.id,
+      opponentBuild,
+      engagementRange,
+      mcSys,
+      mcEng,
+      mcWep
+    });
   }
 
   /**
@@ -567,6 +581,13 @@ export default class OutfittingPage extends Page {
   _deleteBuild() {
     const { shipId, buildName } = this.state;
     Persist.deleteBuild(shipId, buildName);
+    // Remove the synced copy from cmdr.coriolis.io too, if syncing is enabled
+    if (Persist.syncBuilds()) {
+      const link = Persist.getActiveCmdrLink();
+      if (link) {
+        deleteSyncedBuild(link, shipId, buildName);
+      }
+    }
 
     let opponentBuild;
     if (
@@ -588,11 +609,17 @@ export default class OutfittingPage extends Page {
    */
   _exportBuild() {
     let translate = this.context.language.translate;
-    let { buildName, ship } = this.state;
+    let { buildName, ship, shipId } = this.state;
+    // Offer the cmdr.coriolis.io export API links for saved builds that are synced there
+    const link = Persist.getActiveCmdrLink();
+    const cmdrBuild = Persist.syncBuilds() && link && Persist.hasBuild(shipId, buildName)
+      ? { link, shipId, buildName }
+      : null;
     this.context.showModal(
       <ModalExport
         title={(buildName || ship.name) + ' ' + translate('export')}
         description={translate('PHRASE_EXPORT_DESC')}
+        cmdrBuild={cmdrBuild}
         formats={[
           {
             name: 'JSON',
@@ -940,8 +967,8 @@ export default class OutfittingPage extends Page {
               placeholder={translate('Enter Name')}
               maxLength={50}
             />
-            <div className="build-actions">
             <button
+              className="build-action-save"
               onClick={canSave && this._saveBuild}
               disabled={!canSave}
               onMouseOver={termtip.bind(null, 'save')}
@@ -949,6 +976,11 @@ export default class OutfittingPage extends Page {
             >
               <FloppyDisk className="lg" />
             </button>
+            <div className="build-actions">
+            <button className="build-actions-toggle" onClick={() => this.setState({ buildActionsOpen: !this.state.buildActionsOpen })}>
+              {this.state.buildActionsOpen ? '▲ Build Options ▲' : '▼ Build Options ▼'}
+            </button>
+            <div className={cn('build-actions-list', { open: this.state.buildActionsOpen })}>
             <button
               onClick={canRename && this._renameBuild}
               disabled={!canRename}
@@ -958,6 +990,7 @@ export default class OutfittingPage extends Page {
               <span style={{ textTransform: 'none', fontSize: '1.8em' }}>
                 a|
               </span>
+              <span className="build-action-label">{translate('rename build')}</span>
             </button>
             <button
               onClick={canReload && this._reloadBuild}
@@ -966,6 +999,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <Reload className="lg" />
+              <span className="build-action-label">{translate('reload page')}</span>
             </button>
             <button
               className={'danger'}
@@ -975,6 +1009,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <Bin className="lg" />
+              <span className="build-action-label">{translate('delete build')}</span>
             </button>
             <button
               onClick={code && this._resetBuild}
@@ -983,6 +1018,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <Switch className="lg" />
+              <span className="build-action-label">{translate('reset build')}</span>
             </button>
             <button
               onClick={buildName && this._exportBuild}
@@ -991,6 +1027,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <Download className="lg" />
+              <span className="build-action-label">{translate('export build')}</span>
             </button>
             <button
               onClick={this._inaraShoppingList}
@@ -998,6 +1035,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <ShoppingIcon className="lg" />
+              <span className="build-action-label">{translate('stations that sell')}</span>
             </button>
             <button
               onClick={this._genShortlink}
@@ -1005,6 +1043,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <LinkIcon className="lg" />
+              <span className="build-action-label">{translate('get shortlink')}</span>
             </button>
             <button
               onClick={this._genShoppingList}
@@ -1012,6 +1051,7 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <MatIcon className="lg" />
+              <span className="build-action-label">{translate('materials needed')}</span>
             </button>
             <button
               className={(!Persist.getActiveCmdrLink() || !savedCode || !Persist.hasBuilds()) ? 'disabled' : ''}
@@ -1028,7 +1068,9 @@ export default class OutfittingPage extends Page {
               onMouseOut={hide}
             >
               <PersonIcon className="lg" />
+              <span className="build-action-label">{translate('save to CMDR-Coriolis')}</span>
             </button>
+            </div>
             </div>
           </div>
         </div>
@@ -1118,7 +1160,10 @@ export default class OutfittingPage extends Page {
         </div>}
 
         {/* Control of ship and opponent */}
-        <div className="ship-control-row">
+        <div className={this.state.analysisCollapsed ? 'outfitting-toggle pulse' : 'outfitting-toggle'} onClick={() => this.setState({ analysisCollapsed: !this.state.analysisCollapsed })}>
+          {this.state.analysisCollapsed ? '▼ Show Combat Analysis, Profiles & Cost ▼' : '▲ Hide Combat Analysis, Profiles & Cost ▲'}
+        </div>
+        {!this.state.analysisCollapsed && <><div className="ship-control-row">
           <div className="group quarter">
             <div className="group half">
               <h2 style={{ verticalAlign: 'middle', textAlign: 'left' }}>
@@ -1202,7 +1247,7 @@ export default class OutfittingPage extends Page {
           opponentSys={opponentSys}
           opponentEng={opponentEng}
           opponentWep={opponentWep}
-        />
+        /></>}
       </div>
     );
   }

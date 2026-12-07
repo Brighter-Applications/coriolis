@@ -153,8 +153,12 @@ export default class Module {
    */
   set(name, value, valueIsWithSpecial) {
     const modification = Modifications.modifications[name];
-    if (!modification || isNaN(value)) {
+    if (!modification) {
       // TODO: throw?
+      return;
+    }
+    // Object-type modifications (e.g. damagedist) pass objects, not numbers
+    if (modification.type !== 'object' && isNaN(value)) {
       return;
     }
 
@@ -460,6 +464,57 @@ export default class Module {
    */
   getMass(modified = true) {
     return this.get('mass', modified);
+  }
+
+  /**
+   * Get the Merc Coin cost of this module. Merc Coin is a fixed purchase
+   * price (not an engineerable stat), so it is read directly rather than
+   * through the modifiable get() path.
+   * @return {Number} the Merc Coin cost of this module (0 if none)
+   */
+  getMercCoin() {
+    return this.mercCoin || 0;
+  }
+
+  /**
+   * Get the Merc Coin spent engineering this module. Merc Coin (unlike
+   * credits) is consumed when applying engineering grades: each grade's
+   * blueprint lists a 'Merc Coin' component that is the cost of a single
+   * roll at that grade. The total therefore depends on how many rolls are
+   * spent at each grade. Grade 1 of a pre-engineered module is baked into the
+   * module's purchase price (its components are empty), so only the grades up
+   * to and including the module's current blueprint grade contribute.
+   * @param {Object} [rolls] Map of grade number -> number of rolls, matching
+   *                         the shopping list's matsPerGrade (Persist.getRolls()).
+   *                         Defaults to a single roll per grade when omitted.
+   * @return {Number} the Merc Coin spent engineering this module (0 if none)
+   */
+  getEngineeringMercCoin(rolls) {
+    if (!this.blueprint || !this.blueprint.grade || !this.blueprint.grades) {
+      return 0;
+    }
+    let total = 0;
+    for (const g in this.blueprint.grades) {
+      if (!this.blueprint.grades.hasOwnProperty(g)) continue;
+      if (Number(g) > this.blueprint.grade) continue;
+      const components = this.blueprint.grades[g].components;
+      if (components && components['Merc Coin']) {
+        const rollsForGrade = rolls && rolls[g] != null ? rolls[g] : 1;
+        total += components['Merc Coin'] * rollsForGrade;
+      }
+    }
+    return total;
+  }
+
+  /**
+   * Get the total Merc Coin cost of this module: its purchase price plus any
+   * Merc Coin spent engineering it up to its current grade.
+   * @param {Object} [rolls] Map of grade number -> number of rolls (see
+   *                         getEngineeringMercCoin).
+   * @return {Number} the total Merc Coin cost of this module
+   */
+  getTotalMercCoin(rolls) {
+    return this.getMercCoin() + this.getEngineeringMercCoin(rolls);
   }
 
   /**
@@ -1149,5 +1204,57 @@ export default class Module {
    */
   getMaxAngle(modified = true) {
     return this.get('maxangle', modified);
+  }
+
+  /**
+   * Get sustained firings per cycle.
+   * 'Sustained firings per cycle' is the number of individual shots that can be fired before taking a break to reload; for energy weapons that
+   * don't reload, this should always be equal to bstsize ("burst size") -- they're treated as reloading after every burst, but taking 0 seconds to
+   * do so. 'shots per cycle (spc)' might have been a more intuitive abbreviation, but that one is already taken by 'seconds per cycle'.
+   *
+   * @returns {number}
+   */
+  getSustainedFiringsPerCycle() {
+    let ammoclip = this.get('clip');
+    if (ammoclip) {
+      if (this.blueprint && this.blueprint.special && this.blueprint.special.name === 'Auto loader') {
+        ammoclip += ammoclip - 1; // The Auto Loader experimental effect adds 1 round per 2 shots for an almost-but-not-quite +100% effective clip size
+      }
+
+      return ammoclip;
+    }
+
+    return this.get('burst') || 1;
+  }
+
+  /**
+   * Get sustained seconds per cycle.
+   * 'Sustained seconds per cycle' is the total time between firing the first shot in a clip, emptying it, reloading, and being ready to fire the
+   * first shot in the next clip. For energy weapons this should always be the inverse of 'sustained rate of fire'.
+   * @returns {number}
+   */
+  getSustainedSecondsPerCycle() {
+    const burstInterval = this.get('fireint') || 0; // Burst Interval
+    const reloadTime = this.get('reload') || 0; // Reload Time
+    const burstSize = this.get('burst') || 1; // Burst Size
+    const burstRateOfFire = this.get('burstrof') || 1; // Burst Rate of Fire
+
+    let chargeTime = this.get('chargetime') || 0; // Time to reach maximum charge (in seconds)
+    chargeTime *= (this.get('damagemultiplier') ? 0 : 1);
+    if (this.name === 'Imperial Hammer') { // TODO: bug? Imperial Hammer Rail Gun can keep firing through reloads without re-charging
+      chargeTime = 0;
+    }
+
+    let spc = (chargeTime + (burstSize - 1) / burstRateOfFire + burstInterval);
+
+    let ammoclip = this.get('clip'); // Ammo Clip Size
+    if (ammoclip) {
+      if (this.blueprint && this.blueprint.special && this.blueprint.special.name === 'Auto loader') {
+        ammoclip += ammoclip - 1; // The Auto Loader experimental effect adds 1 round per 2 shots for an almost-but-not-quite +100% effective clip size
+      }
+      spc *= Math.ceil(ammoclip / burstSize);
+    }
+
+    return spc + Math.max(0, reloadTime - chargeTime - burstInterval);
   }
 }
