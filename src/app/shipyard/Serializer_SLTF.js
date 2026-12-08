@@ -1,3 +1,5 @@
+import { Modifications } from 'coriolis-data/dist';
+
 const CRLN = '\r\n';
 
 /**
@@ -55,15 +57,12 @@ function escape(string, charactersToEscape) {
 function getModuleString(module) {
   if (module === null || module.getInfo()) return '-';
 
-  const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
-
-  const moduleName = getModuleName(module);
   const size = module.grp === 'bh' ? '' : module.class;
   const rating = module.grp === 'bh' ? '' : module.rating;
+  const moduleName = getModuleName(module);
   const modifications = getModuleModificationsString(module);
-  const mounting = module.mount ? ' (' + mountToMount[module] + ')': '';
 
-  return (size + rating + ' ' + moduleName + mounting + ' ' + modifications).trim();
+  return (size + rating + ' ' + moduleName + ' ' + modifications).trim();
 }
 
 /**
@@ -101,11 +100,16 @@ function getSlotType(slot, type) {
 
 /**
  * Get the (Official FDev, UK locale) name for this module
- * @param module
+ * @param {object} module
  * @returns {string}
  */
 function getModuleName(module) {
-  return module.ukName + (module.preEngineered ? ' (Pre-Engineered)' : ''); // Unlike FDev, we add a ' ' (=space) character between the module name and the '(' character
+  const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
+
+  const mounting = module.mount ? ' [' + mountToMount[module.mount] + ']': '';
+  const preEngineered = (module.preEngineered ? ' (Pre-Engineered)' : ''); // Unlike FDev, we add a ' ' (=space) character between the module name and the '(' character
+
+  return module.ukName + mounting + preEngineered;
 }
 
 /**
@@ -114,15 +118,27 @@ function getModuleName(module) {
  * @returns {string}
  */
 function getModuleModificationsString(module) {
+  if (!module.blueprint.grade) return '';
+
+  // Note: Conflicting 'Overcharged' Blueprints exist due to FD's naming conventions.
+  // Coriolis differentiates between the two by naming them 'Weapon_Overcharged' and 'MC_Overcharged'
+  // However, since they both have a name value of 'Overcharged', we don't need to worry about that when serializing to SLTF.
+
+  const blueprintNames = [];
   if (module.preEngineered) {
-    return '<Pre-Engineered>';
+    for (const blueprint of module.preEngineered.blueprints) {
+      const blueprintName = escape(Modifications.blueprints[ blueprint ].name, '<>+') + ' G' + module.preEngineered.grade; // With the current {2026-12-08} Coriolis data structure, all pre-engineered blueprint all have the same grade...
+      blueprintNames.push(blueprintName);
+    }
+  } else { // user engineered module
+    const blueprintName = escape(module.blueprint.name, '<>+') + ' G' + module.blueprint.grade;
+    blueprintNames.push(blueprintName);
   }
 
-  if (module.blueprint && module.blueprint.grade) {
-    const blueprint = module.blueprint.name + ' G' + module.blueprint.grade;
-    const experimentalEffect = module.blueprint.special ? module.blueprint.special.name : '';
+  const experimentalEffect = (module.blueprint && module.blueprint.special) ? ' + ' + escape(module.blueprint.special.name, '<>+') : '';
 
-    return '<' + escape(blueprint, '<>+') +  ' + ' + escape(experimentalEffect, '<>+') + '>';
+  if (blueprintNames.length > 0) {
+    return '<' + blueprintNames.join(', ') + experimentalEffect + '>';
   }
 
   return '';
