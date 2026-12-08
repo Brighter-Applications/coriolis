@@ -1,5 +1,140 @@
-import { Ships, Modules } from 'coriolis-data/dist';
-import {shipFromSlefFormat} from './ImportFormatsInara';
+import { Ships, Modules, Modifications } from 'coriolis-data/dist';
+
+// ---[ generic helper functions ]-------------------------
+
+/**
+ * Unescape given escaped characters in a string
+ * @param {string} str The string to unescape
+ * @param {string} charactersToUnescape The characters to unescape
+ * @returns {string} The unescaped string
+ */
+function unescape(str, charactersToUnescape) {
+  let result = '';
+  let escaped = false;
+
+  for (let i = 0; i < str.length; i++) {
+    if (escaped) {
+      if (charactersToUnescape.includes(str[i])) {
+        result += str[i];
+      } else {
+        result += '\\';
+        result += str[i];
+      }
+      escaped = false;
+    } else if (str[i] === '\\') {
+      escaped = true;
+    } else {
+      result += str[i];
+    }
+  }
+
+  if (escaped) { // Preserve any trailing backslash that wasn't escaping anything.
+    result += '\\';
+  }
+
+  return result;
+}
+
+/**
+ * Split a string by unescape (by a backslash) delimiter
+ * @param {string} str The string to split
+ * @param {string} delimiter The split upon
+ * @returns {{string}[]} The string split into an array strings
+ */
+function splitByUnescapedDelimiterAndTrim(str, delimiter) {
+  let start = 0;
+  let backslashes = 0;
+
+  const result = [];
+  for (let i = 0; i < str.length; i++) {
+    if (str[i] === '\\') {
+      backslashes++;
+    } else {
+      if (str[i] === delimiter && backslashes % 2 === 0) { // delimiter, preceded by an odd number of consecutive backslashes
+        result.push(str.slice(start, i));
+        start = i + 1;
+      }
+      backslashes = 0;
+    }
+  }
+  result.push(str.slice(start)); // add any remaining elements
+
+  return result.map(blueprintName => blueprintName.trim());
+}
+
+/**
+ * Round a float to the given number of decimal places
+ * @param {number|null} number The number to round
+ * @param {number} decimalPlaces The number of decimal places
+ * @returns {number|null} The rounded number
+ */
+function roundTo(number, decimalPlaces) {
+  if (number === null) return null;
+
+  const factor = Math.pow(10, decimalPlaces || 0);
+
+  return Math.round(number * factor) / factor;
+}
+
+
+// ---[ lookup functions ]-------------------------
+
+/**
+ * Get the fdev key for a blueprint
+ * @param {string} moduleGroup
+ * @param {string} blueprintName
+ * @returns {{string}|null}
+ */
+function lookupBlueprintKey(moduleGroup, blueprintName) {
+  if (blueprintName === null) return null;
+
+  blueprintName = blueprintName.toLowerCase();
+  for (const blueprint of Object.keys(Modifications.modules[ moduleGroup ].blueprints)) {
+    if (Modifications.blueprints[ blueprint ].name.toLowerCase() === blueprintName) {
+      return Modifications.blueprints[ blueprint ].fdname;
+    }
+  }
+  return null;
+}
+
+/**
+ * Get the Label for a blueprint feature
+ * @param {string} moduleGroup
+ * @param {string} blueprintFeatureName
+ * @returns {{string}|null}
+ */
+function lookupBlueprintFeatureLabel(moduleGroup, blueprintFeatureName) {
+  if (blueprintFeatureName === null) return null;
+
+  blueprintFeatureName = blueprintFeatureName.toLowerCase();
+  for (const moduleModification of Modifications.modules[ moduleGroup ].modifications) {
+    if (moduleModification.feature.toLowerCase() === blueprintFeatureName) {
+      return moduleModification.fDevName;
+    }
+  }
+  return null;
+}
+
+/**
+ * Get the fdev key for an experimental effect
+ * @param {string} moduleGroup
+ * @param {string} experimentalEffectName
+ * @returns {{string}|null}
+ */
+function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
+  if (experimentalEffectName === null) return null;
+
+  experimentalEffectName = experimentalEffectName.toLowerCase();
+  for (const special of Modifications.modules[ moduleGroup ].specials) {
+    if (Modifications.specials[ special ].name.toLowerCase() === experimentalEffectName) {
+      return Modifications.specials[ special ].edname;
+    }
+  }
+  return null;
+}
+
+
+// ---[ SLTF line functions ]-------------------------
 
 /**
  * Split a plain-text string into an array of lines, trimming leading and trailing whitespace, collapsing multiple consecutive white into a single space, and skipping empty lines
@@ -42,38 +177,6 @@ function getAngleBracketEnclosedString(str) {
   return '';
 }
 
-/**
- * Unescape given escaped characters in a string
- * @param {string} str The string to unescape
- * @param {string} charactersToUnescape The characters to unescape
- * @returns {string} The unescaped string
- */
-function unescape(str, charactersToUnescape) {
-  let result = '';
-  let escaped = false;
-
-  for (let i = 0; i < str.length; i++) {
-    if (escaped) {
-      if (charactersToUnescape.includes(str[i])) {
-        result += str[i];
-      } else {
-        result += '\\';
-        result += str[i];
-      }
-      escaped = false;
-    } else if (str[i] === '\\') {
-      escaped = true;
-    } else {
-      result += str[i];
-    }
-  }
-
-  if (escaped) { // Preserve any trailing backslash that wasn't escaping anything.
-    result += '\\';
-  }
-
-  return result;
-}
 
 /**
  * Get a module of a certain type
@@ -82,8 +185,8 @@ function unescape(str, charactersToUnescape) {
  * @returns {string}
  */
 function getModuleLinesByType(lines, type) {
-  const startRegEx = new RegExp(`\\[\s*${type}\s*\\]`, 'i');
-  const endRegEx = new RegExp(`\[\s*[a-z]+\]`, 'i');
+  const startRegEx = new RegExp(`\^\s*\\[\s*${type}\s*\]\s*$`, 'i');
+  const endRegEx = new RegExp(`\^\s*\\[\s*[a-z]+\s*\]\s*$`, 'i');
 
   let modulesBlockStart = 0;
   let modulesBlockEnd = 0;
@@ -176,7 +279,7 @@ function getSlotSize(line) {
   return line.match(/^([a-z0-9]+)\s*\|/i)[1].toLowerCase().trim();
 }
 
-function getEngineeringNames(line) {
+function getEngineeringStrings(line) {
   const str = getAngleBracketEnclosedString(line);
 
   let index = -1; // position of the '+' character
@@ -189,29 +292,88 @@ function getEngineeringNames(line) {
     }
   }
 
-  const blueprintNames = unescape((index >= 0 ? str.slice(0, index) : str), '<>+').trim() || null;
+  const blueprints = unescape((index >= 0 ? str.slice(0, index) : str), '<>+').trim() || null;
   const experimentalEffect = unescape((index >= 0 ? str.slice(index + 1) : ''), '<>+').trim() || null;
 
   return [
-    blueprintNames,
+    blueprints ? splitByUnescapedDelimiterAndTrim(blueprints, ',') : [],
     experimentalEffect
   ];
 }
+
+// ---[ Engineering functions ]-------------------------
+
+function getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValues, blueprintFeatureBestValue, modificationMethod) {
+  let modifiedFeatureValue = null;
+  if (modificationMethod === 'overwrite') {
+    // NOTE: in practice this currently {2026-12-09} only applies to blueprint features `burst` and `burstrof`, which are only
+    //       applicable to merc coin pre-engineered modules: 'Double Screaming Fragment Cannon', and 'Rapid Phase Multi-Cannon'.
+    //       However, the value is not represented in SLEF export for these modules (could be an error in the SLEF export?!)...
+
+    // modifiedFeatureValue = blueprintFeatureBestValue; // ...therefore, we omit setting a value.
+  } else if (modificationMethod === 'multiplicative') {
+    modifiedFeatureValue = moduleOriginalFeatureValues[blueprintFeatureName] + moduleOriginalFeatureValues[blueprintFeatureName] * blueprintFeatureBestValue;
+  } else if (blueprintFeatureName === 'explres' || blueprintFeatureName === 'kinres' || blueprintFeatureName === 'thermres' || blueprintFeatureName === 'causres') {
+    // Resistance modification have a method === 'additive', but use a separate formula
+    modifiedFeatureValue = moduleOriginalFeatureValues[blueprintFeatureName] + (1 - moduleOriginalFeatureValues[blueprintFeatureName]) * blueprintFeatureBestValue;
+  } else if (modificationMethod === 'additive') {
+    modifiedFeatureValue = moduleOriginalFeatureValues[blueprintFeatureName] + blueprintFeatureBestValue;
+  }
+  return modifiedFeatureValue;
+}
+
+function getBlueprintNameAndGrade(blueprintString) {
+  const blueprintName = blueprintString.match(/^\s*(.+)\s+G\d$/)[1].toLowerCase();
+  const blueprintGrade = Number(blueprintString.match(/^.+\s+G(\d)$/)[1]);
+
+  return [blueprintName, blueprintGrade];
+}
+
+function getBlueprintFeaturesForGrade(moduleGroup, blueprintName, blueprintGrade) {
+  const blueprintsAvailableForModule = Object.keys(Modifications.modules[ moduleGroup ].blueprints);
+  for (const blueprintForModule of blueprintsAvailableForModule) {
+    const blueprint = Modifications.blueprints[blueprintForModule];
+
+    if (blueprint.name.toLowerCase() === blueprintName) {
+      return blueprint.grades[blueprintGrade].features;
+    }
+  }
+
+  return null;
+}
+
+function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
+  return blueprintFeatureValues.sort((a, b) => higherIsBetter ? b - a : a - b)[0];
+}
+
+// ---[ get SLEF objects functions ]-------------------------
 
 /**
  * Get the armour module object
  * @param {string} ship
  * @param {string} armourName
+ * @param {{string}[]} blueprints
+ * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean}}
  */
-function getArmourModuleObject(ship, armourName) {
-  const bh = Modules.standard.bh;
-  for (let i = 0; i < bh.length; i++) {
-    if (bh[i]['ship'].toLowerCase() === ship && bh[i]['name'].toLowerCase() === armourName) {
+function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect) {
+  const modules = Modules.standard.bh;
+  for (let i = 0; i < modules.length; i++) {
+    const bhShip = modules[i].ship.toLowerCase();
+    const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
+    const bhArmour = (modules[i].name + preEngineered).toLowerCase()
+
+    if (bhShip === ship && bhArmour === armourName) {
+
+      // TODO: handle Blueprint(s) and Experimental Effect
+      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+
       return {
-        "Slot": "Armour",
-        "Item": bh[i]['symbol'],
-        "On": true
+        Slot: 'Armour',
+        Item: modules[i]['symbol'],
+        On: true,
+        Priority: 0,
+        Health: 1
       };
     }
   }
@@ -225,13 +387,15 @@ function getArmourModuleObject(ship, armourName) {
  * @returns {{Slot: string, Item: string, On: boolean}}
  */
 function getDefaultArmourModuleObject(ship) {
-  const bh = Modules.standard.bh;
-  for (let i = 0; i < bh.length; i++) {
-    if (bh[i]['ship'].toLowerCase() === ship && bh[i]['cost'] === 0) {
+  const modules = Modules.standard.bh;
+  for (let i = 0; i < modules.length; i++) {
+    if (modules[i]['ship'].toLowerCase() === ship && modules[i]['cost'] === 0) {
       return {
-        "Slot": "Armour",
-        "Item": bh[i]['symbol'],
-        "On": true
+        Slot: 'Armour',
+        Item: modules[i]['symbol'],
+        On: true,
+        Priority: 0,
+        Health: 1
       };
     }
   }
@@ -244,10 +408,39 @@ function getDefaultArmourModuleObject(ship) {
  */
 function getCargoHatchObject() {
   return {
-    "Slot": "CargoHatch",
-    "Item": "modularcargobaydoor",
-    "On": true,
-    "Priority": 0
+    Slot: 'CargoHatch',
+    Item: 'modularcargobaydoor',
+    On: true,
+    Priority: 0,
+    Health: 1
+  };
+}
+
+/**
+ * Get the (static) Vessel Voic module object
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
+ */
+function getVesselVoiceObject() {
+  return {
+    Slot: 'VesselVoice',
+    Item: 'voicepack_verity',
+    On: true,
+    Priority: 1,
+    Health: 1
+  };
+}
+
+/**
+ * Get the (static) Ship Cockpit module object
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
+ */
+function getShipCockpitObject(ship) {
+  return {
+    Slot: 'ShipCockpit',
+    Item: ship + '_cockpit',
+    On: true,
+    Priority: 1,
+    Health: 1
   };
 }
 
@@ -255,22 +448,30 @@ function getCargoHatchObject() {
  * Get a core module object
  * @param {string} slot
  * @param {string} moduleName
+ * @param {{string}[]} blueprints
+ * @param {string} experimentalEffect
  * @param {object} shipData
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
  */
-function getCoreModuleObject(slot, moduleName, shipData) {
+function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, shipData) {
   const slotToGroup = {pp: 'pp', thr: 't', fsd: 'fsd', ls: 'ls', pd: 'pd', sen: 's', ft: 'ft'};
   const slotToSlotName = {pp: 'PowerPlant', thr: 'MainEngines', fsd: 'FrameShiftDrive', ls: 'LifeSupport', pd: 'PowerDistributor', sen: 'Radar', ft: 'FuelTank'};
 
   const modules = Modules.standard[slotToGroup[slot]];
   for (let i = 0; i < modules.length; i++) {
-    const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName).toLowerCase();
-    if (classRatingName === moduleName){
+    const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
+    const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
+    if (classRatingName === moduleName) {
+
+      // TODO: handle Blueprint(s) and Experimental Effect
+      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+
       return {
-        "Slot": slotToSlotName[slot],
-        "Item": modules[i]['symbol'],
-        "On": true,
-        "Priority": 0
+        Slot: slotToSlotName[slot],
+        Item: modules[i]['symbol'],
+        On: true,
+        Priority: 0,
+        Health: 1
       };
     }
   }
@@ -293,10 +494,11 @@ function getDefaultCoreModuleObject(shipData, slot, slotGroup, slotName) {
     const classRating = modules[i].class + modules[i].rating;
     if (classRating === defaultClassRating) {
       return {
-        "Slot": slotName,
-        "Item": modules[i]['symbol'],
-        "On": true,
-        "Priority": 0
+        Slot: slotName,
+        Item: modules[i]['symbol'],
+        On: true,
+        Priority: 0,
+        Health: 1
       };
     }
   }
@@ -309,23 +511,35 @@ function getDefaultCoreModuleObject(shipData, slot, slotGroup, slotName) {
  * @param slot
  * @param slotSizeCount
  * @param moduleName
+ * @param {{string}[]} blueprints
+ * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getWeaponModuleObject(slot, slotSizeCount, moduleName) {
+function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, experimentalEffect) {
   const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
   const slotToSlot = {h: 'Huge', l: 'Large', m: 'Medium', s: 'Small'}
+
   const moduleGroups = Modules.hardpoints;
   for (const grp of Object.keys(moduleGroups)) {
     const modules = moduleGroups[grp];
     for (let i = 0; i < modules.length; i++) {
       if (modules[i].class === 0) continue; // Skip utility modules
-      let classRatingNameMount = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + ' (' + mountToMount[ modules[i].mount ] + ')').toLowerCase();
+
+      const mount = modules[i].mount ? ' [' + mountToMount[ modules[i].mount ] + ']' : '';
+      const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
+      const classRatingNameMount = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + mount + preEngineered).toLowerCase();
+
       if (classRatingNameMount === moduleName) {
+
+        // TODO: handle Blueprint(s) and Experimental Effect
+        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+
         return {
-          "Slot": slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
-          "Item": modules[i].symbol,
-          "On": true,
-          "Priority": 0,
+          Slot: slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
+          Item: modules[i].symbol,
+          On: true,
+          Priority: 0,
+          Health: 1
         }
       }
     }
@@ -339,22 +553,30 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName) {
  * @param {string} slot
  * @param {number} slotCount
  * @param {string} moduleName
+ * @param {{string}[]} blueprints
+ * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getUtilityModuleObject(slot, slotCount, moduleName) {
+function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.hardpoints;
   for (const grp of Object.keys(moduleGroups)) {
     const modules = moduleGroups[grp];
     for (let i = 0; i < modules.length; i++) {
       if (modules[i].class > 0) continue; // Skip weapon modules
 
-      let classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName).toLowerCase();
+      const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
+      const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
       if (classRatingName === moduleName) {
+
+        // TODO: handle Blueprint(s) and Experimental Effect
+        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+
         return {
-          "Slot": 'TinyHardpoint' + slotCount,
-          "Item": modules[i].symbol,
-          "On": true,
-          "Priority": 0,
+          Slot: 'TinyHardpoint' + slotCount,
+          Item: modules[i].symbol,
+          On: true,
+          Priority: 0,
+          Health: 1
         }
       }
     }
@@ -369,21 +591,30 @@ function getUtilityModuleObject(slot, slotCount, moduleName) {
  * @param {string} slotSize
  * @param {number} slotCount
  * @param {string} moduleName
+ * @param {{string}[]} blueprints
+ * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getOptionalModuleObject(slot, slotSize, slotCount, moduleName) {
+function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.internal;
 
   for (const grp of Object.keys(moduleGroups)) {
     const modules = moduleGroups[grp];
     for (let i = 0; i < modules.length; i++) {
-      let classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName).toLowerCase();
+
+      const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
+      const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
       if (classRatingName === moduleName) {
+
+        // TODO: handle Blueprint(s) and Experimental Effect
+        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+
         return {
-          "Slot": 'Slot' + String(slotCount).padStart(2, '0') + '_Size' + slotSize,
-          "Item": modules[i].symbol, // TODO: check if symbol names are required to be lower case? if not, remove the .toLowerCase() from all symbol assignments like this one
-          "On": true,
-          "Priority": 0,
+          Slot: 'Slot' + String(slotCount).padStart(2, '0') + '_Size' + slotSize,
+          Item: modules[i].symbol,
+          On: true,
+          Priority: 0,
+          Health: 1
         }
       }
     }
@@ -392,30 +623,62 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName) {
   return null;
 }
 
-function getEngineeringObject(line) {
+function getEngineeringObject(module, blueprints, experimentalEffect) {
+  if (blueprints.length === 0) return;
 
-  // const [blueprintNames, experimentalEffect] = getEngineeringNames(line);
-  //
-  // console.log({
-  //   line: line,
-  //   blueprintNames: blueprintNames,
-  //   experimentalEffect: experimentalEffect,
-  // });
+  const moduleMainBlueprint = {};
+  const moduleOriginalFeatureValues = {};
 
-  /*
-  "Engineering": {
-    "BlueprintName": "ShieldGenerator_Reinforced",
-    "Level": 5,
-    "Quality": 1,
-    "ExperimentalEffect": "special_shield_thermic",
-    "Modifiers": [
-      // ...
-    ]
+  const modifiers = [];
+  for (const blueprintString of blueprints) {
+    const [blueprintName, blueprintGrade] = getBlueprintNameAndGrade(blueprintString);
+    if (!moduleMainBlueprint.name) {
+      moduleMainBlueprint.name = lookupBlueprintKey(module.grp, blueprintName);
+      moduleMainBlueprint.grade = blueprintGrade;
+    }
+
+    const blueprintFeaturesForGrade = getBlueprintFeaturesForGrade(module.grp, blueprintName, blueprintGrade);
+    for (const blueprintFeatureName in blueprintFeaturesForGrade) {
+      if (!moduleOriginalFeatureValues[ blueprintFeatureName ]) {
+        moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
+      }
+
+      const modification = Modifications.modifications[ blueprintFeatureName ];
+      if (modification.type === 'object') {
+        // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
+        // However, this blueprint feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
+      } else {
+        const blueprintFeatureLabel = lookupBlueprintFeatureLabel(module.grp, blueprintFeatureName);
+
+        const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
+        const modifiedFeatureValue = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValues, blueprintFeatureBestValue, modification.method);
+
+        modifiers.push({
+          Label: blueprintFeatureLabel,
+          Value: roundTo(modifiedFeatureValue, 6),
+          OriginalValue: moduleOriginalFeatureValues[ blueprintFeatureName ],
+          LessIsGood: modification.higherbetter ? 1 : 0,
+        });
+      }
+
+    }
   }
-  */
+  const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
 
-  return {};
+  return {
+    Engineering: {
+      BlueprintID: null, // TODO: add this data to coriolis-data?
+      BlueprintName: moduleMainBlueprint.name,
+      Level: moduleMainBlueprint.grade,
+      Quality: 1,
+      ExperimentalEffect: experimentalEffectKey,
+      ExperimentalEffect_Localised: experimentalEffect,
+      Modifiers: modifiers,
+    }
+  };
 }
+
+// ---[ get SLEF module arrays ]-------------------------
 
 /**
  * Get all core modules as an array
@@ -425,26 +688,21 @@ function getEngineeringObject(line) {
  * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]}
  */
 function getCoreModules(ship, lines, shipData) {
-  const slotToIndex = {arm: 0, ch: 1, pp: 2, thr: 3, fsd: 4, ls: 5, pd: 6, sen: 7, ft: 8};
+  const slotToIndex = {arm: 0, pp: 1, thr: 2, fsd: 3, ls: 4, pd: 5, sen: 6, ft: 7};
   const coreModuleLines = getModuleLinesByType(lines, 'core');
 
-  const coreModules = new Array(9).fill(null);
+  const coreModules = new Array(8).fill(null);
   for (let i = 1; i < coreModuleLines.length; i++) {
     const slot = getSlot(coreModuleLines[i]);
     const moduleName = getModuleName(coreModuleLines[i]);
-
-    // TODO: handle Blueprint(s) and Experimental Effect
-    const engineeringObject = getEngineeringObject(coreModuleLines[i])
-
+    const [blueprints, experimentalEffect] = getEngineeringStrings(coreModuleLines[i]);
 
     if (slot === 'arm') {
-      coreModules[ slotToIndex[slot] ] = getArmourModuleObject(ship, moduleName);
+      coreModules[ slotToIndex[slot] ] = getArmourModuleObject(ship, moduleName, blueprints, experimentalEffect);
     } else {
-      coreModules[ slotToIndex[slot] ] = getCoreModuleObject(slot, moduleName, shipData);
+      coreModules[ slotToIndex[slot] ] = getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, shipData);
     }
   }
-  coreModules[ slotToIndex['ch'] ] = getCargoHatchObject(); // the cargo hatch is always the exact same module
-
   return coreModules;
 }
 
@@ -462,9 +720,11 @@ function getWeaponModules(lines) {
     const slot = getSlot(weaponModuleLines[i]);
     const slotSize = getSlotSize(weaponModuleLines[i]);
     const moduleName= getModuleName(weaponModuleLines[i]);
+    const [blueprints, experimentalEffect] = getEngineeringStrings(weaponModuleLines[i]);
+
     slotsCount[slotSize]++;
 
-    const weaponModule = getWeaponModuleObject(slot, slotsCount[slotSize], moduleName);
+    const weaponModule = getWeaponModuleObject(slot, slotsCount[slotSize], moduleName, blueprints, experimentalEffect);
     if (weaponModule !== null) {
       weaponModules.push(weaponModule);
     }
@@ -486,9 +746,10 @@ function getWeaponModules(lines) {
   for (let i = 1; i < utilityModuleLines.length; i++) {
     const slot = getSlot(utilityModuleLines[i]);
     const moduleName= getModuleName(utilityModuleLines[i]);
+    const [blueprints, experimentalEffect] = getEngineeringStrings(utilityModuleLines[i]);
     slotCount++;
 
-    const utilityModule = getUtilityModuleObject(slot, slotCount, moduleName);
+    const utilityModule = getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experimentalEffect);
     if (utilityModule !== null) {
       utilityModules.push(utilityModule);
     }
@@ -511,9 +772,10 @@ function getOptionalModules(lines) {
     const slot = getSlot(optionalModuleLines[i]);
     const slotSize = getSlotSize(optionalModuleLines[i]).slice(1);
     const moduleName= getModuleName(optionalModuleLines[i]);
+    const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
     slotCount++;
 
-    const optionalModule = getOptionalModuleObject(slot, slotSize, slotCount, moduleName)
+    const optionalModule = getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprints, experimentalEffect)
     if (optionalModule !== null) {
       optionalModules.push(optionalModule);
     }
@@ -522,16 +784,29 @@ function getOptionalModules(lines) {
   return optionalModules;
 }
 
+function getStaticModules(ship) {
+  const staticModules = [];
+
+  staticModules.push(getVesselVoiceObject());
+  staticModules.push(getShipCockpitObject(ship));
+  staticModules.push(getCargoHatchObject());
+
+  return staticModules;
+}
+
 function getAllModules(ship, lines, shipData) {
   const modules = [];
 
-  modules.push(... getCoreModules(ship, lines, shipData));
   modules.push(... getWeaponModules(lines));
   modules.push(... getUtilityModules(lines));
+  modules.push(... getCoreModules(ship, lines, shipData));
   modules.push(... getOptionalModules(lines));
+  modules.push(... getStaticModules(ship));
 
   return modules;
 }
+
+// ---[ public entrypoint functions ]-------------------------
 
 /**
  * Test if importString matches our own Coriolis.io single ship export JSON format signature
@@ -551,17 +826,16 @@ export function isSltfFormat(importString) {
 export function shipFromSltfFormat(importString) {
   const lines = getPlainTextLines(importString);
   const [ship, shipName, shipData] = getShip(lines[1]);
-  const modules = getAllModules(ship, lines, shipData);
 
-  console.log(modules); // TODO: REMOVE ME!!!
-
-  // TODO: it would be cleaner to just return the SLEF data, and let a wrapper call shipFromSlefFormat()
-  return shipFromSlefFormat([{
-    header: {appName: 'Coriolis', appVersion: '1.0',appURL: 'https://coriolis.io/'},
+  const shipObject = {
+    header: {appName: 'Coriolis', appVersion: '1.0', appURL: 'https://coriolis.io/'},
     data: {
+      timestamp: new Date().toISOString(),
       Ship: ship,
       ShipName: shipName,
-      Modules: modules,
+      Modules: getAllModules(ship, lines, shipData),
     },
-  }]);
+  };
+
+  return [shipObject];
 }
