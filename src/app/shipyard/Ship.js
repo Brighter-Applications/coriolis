@@ -720,7 +720,7 @@ export default class Ship {
       return;
     }
     // A modification is only valid if it is a known modification for the given module type
-    if (!force && Modifications.modules[m.grp] && Modifications.modules[m.grp].modifications.indexOf(name) === -1) {
+    if (!force && Modifications.modules[m.grp] && Modifications.modules[m.grp].modifications.map(mod => mod.feature).indexOf(name) === -1) {
       return;
     }
 
@@ -1806,7 +1806,7 @@ export default class Ship {
     if (this.bulkheads.m && this.bulkheads.m.mods) {
       for (let modKey in this.bulkheads.m.mods) {
         // Filter out invalid modifications
-        if (Modifications.modules['bh'] && Modifications.modules['bh'].modifications.indexOf(modKey) != -1) {
+        if (Modifications.modules['bh'] && Modifications.modules['bh'].modifications.map(mod => mod.feature).indexOf(modKey) != -1) {
           if (Modifications.modifications[modKey].type === 'object') continue; // Skip object-type mods (e.g. damagedist) - restored from blueprint on load
           bulkheadMods.push({ id: Modifications.modifications[modKey].id, value: this.bulkheads.m.getModValue(modKey, true) });
         }
@@ -1822,7 +1822,7 @@ export default class Ship {
       if (slot.m && slot.m.mods) {
         for (let modKey in slot.m.mods) {
           // Filter out invalid modifications
-          if (Modifications.modules[slot.m.grp] && Modifications.modules[slot.m.grp].modifications.indexOf(modKey) != -1) {
+          if (Modifications.modules[slot.m.grp] && Modifications.modules[slot.m.grp].modifications.map(mod => mod.feature).indexOf(modKey) != -1) {
             if (Modifications.modifications[modKey].type === 'object') continue;
             slotMods.push({ id: Modifications.modifications[modKey].id, value: slot.m.getModValue(modKey, true) });
           }
@@ -1838,7 +1838,7 @@ export default class Ship {
       if (slot.m && slot.m.mods) {
         for (let modKey in slot.m.mods) {
           // Filter out invalid modifications
-          if (Modifications.modules[slot.m.grp] && Modifications.modules[slot.m.grp].modifications.indexOf(modKey) != -1) {
+          if (Modifications.modules[slot.m.grp] && Modifications.modules[slot.m.grp].modifications.map(mod => mod.feature).indexOf(modKey) != -1) {
             if (Modifications.modifications[modKey].type === 'object') continue;
             slotMods.push({ id: Modifications.modifications[modKey].id, value: slot.m.getModValue(modKey, true) });
           }
@@ -1854,7 +1854,7 @@ export default class Ship {
       if (slot.m && slot.m.mods) {
         for (let modKey in slot.m.mods) {
           // Filter out invalid modifications
-          if (Modifications.modules[slot.m.grp] && Modifications.modules[slot.m.grp].modifications.indexOf(modKey) != -1) {
+          if (Modifications.modules[slot.m.grp] && Modifications.modules[slot.m.grp].modifications.map(mod => mod.feature).indexOf(modKey) != -1) {
             if (Modifications.modifications[modKey].type === 'object') continue;
             slotMods.push({ id: Modifications.modifications[modKey].id, value: slot.m.getModValue(modKey, true) });
           }

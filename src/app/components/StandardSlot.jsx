@@ -76,7 +76,7 @@ export default class StandardSlot extends TranslatedComponent {
     let m = slot.m;
     let classRating = m.class + m.rating;
     let menu;
-    let validMods = m == null || !Modifications.modules[m.grp] ? [] : (Modifications.modules[m.grp].modifications || []);
+    let validMods = m == null || !Modifications.modules[m.grp] ? [] : (Modifications.modules[m.grp].modifications.map(mod => mod.feature) || []);
     // Check if module has engineering disabled
     let canBeEngineered = m && m.engineering !== false && m.engineering !== 'False';
     if (m && m.name && m.name === 'Guardian Hybrid Power Plant') {
