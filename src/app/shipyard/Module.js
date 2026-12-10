@@ -46,7 +46,7 @@ export default class Module {
 
     // DEBUG for EPT
     if (this.name === 'Enhanced Performance' && (name === 'minmass' || name === 'maxmass' || name === 'optmass')) {
-      console.log(`getModValue(${name}):`, 'this.mods=', this.mods, 'this.mods[' + name + ']=', this.mods ? this.mods[name] : 'N/A', 'result=', result);
+      // console.log(`getModValue(${name}):`, 'this.mods=', this.mods, 'this.mods[' + name + ']=', this.mods ? this.mods[name] : 'N/A', 'result=', result);
     }
 
     if ((!raw) && this.blueprint && this.blueprint.special) {
@@ -784,7 +784,7 @@ export default class Module {
 
       // DEBUG
       if (this.name === 'Enhanced Performance') {
-        console.log(`_getMassWithRelatedModifier(${name}):`, 'base=', this[name], 'direct mod=', mod);
+        // console.log(`_getMassWithRelatedModifier(${name}):`, 'base=', this[name], 'direct mod=', mod);
       }
 
       if (mod == null || isNaN(mod)) {
@@ -809,7 +809,7 @@ export default class Module {
 
         // DEBUG
         if (this.name === 'Enhanced Performance') {
-          console.log(`  No direct ${name} mod, inheriting from optmass:`, mod);
+          // console.log(`  No direct ${name} mod, inheriting from optmass:`, mod);
         }
       }
       if (mod != null && !isNaN(mod)) {
@@ -818,7 +818,7 @@ export default class Module {
 
         // DEBUG
         if (this.name === 'Enhanced Performance') {
-          console.log(`  Modified ${name}:`, this[name], '* (1 +', mod, '/ 10000) =', result);
+          // console.log(`  Modified ${name}:`, this[name], '* (1 +', mod, '/ 10000) =', result);
         }
       }
     }
@@ -870,7 +870,7 @@ export default class Module {
     // DEBUG for EPT
     if (this.name === 'Enhanced Performance' && type === 'speed') {
       const multVal = this.getModValue('optmul');
-      console.log(`getOptMul('speed'):`, 'base=', this[propName] || this['optmul'], 'mod=', multVal, 'result=', result);
+      // console.log(`getOptMul('speed'):`, 'base=', this[propName] || this['optmul'], 'mod=', multVal, 'result=', result);
     }
 
     return result;

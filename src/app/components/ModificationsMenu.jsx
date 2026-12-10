@@ -371,7 +371,7 @@ export default class ModificationsMenu extends TranslatedComponent {
     this.context.tooltip(null);
     const { m, ship } = this.props;
     if (m.preEngineered && !m.preEngineered.canApplyExperimental) {
-      console.log('Cannot apply experimental effects to pre-engineered modules');
+      // console.log('Cannot apply experimental effects to pre-engineered modules');
       return; // Prevent applying experimental effects
     }
 
