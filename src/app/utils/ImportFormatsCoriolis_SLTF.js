@@ -373,17 +373,20 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
     const bhArmour = (modules[i].name + preEngineered).toLowerCase()
 
     if (bhShip === ship && bhArmour === armourName) {
-
-      // TODO: handle Blueprint(s) and Experimental Effect
-      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
-
-      return {
+      const module = {
         Slot: 'Armour',
         Item: modules[i]['symbol'],
         On: true,
         Priority: 0,
         Health: 1
       };
+
+      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+      if (engineeringObject) {
+        module.Engineering = engineeringObject;
+      }
+
+      return module;
     }
   }
 
@@ -471,17 +474,20 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
     const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
     const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
     if (classRatingName === moduleName) {
-
-      // TODO: handle Blueprint(s) and Experimental Effect
-      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
-
-      return {
+      const module = {
         Slot: slotToSlotName[slot],
         Item: modules[i]['symbol'],
         On: true,
         Priority: 0,
         Health: 1
       };
+
+      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
+      if (engineeringObject) {
+        module.Engineering = engineeringObject;
+      }
+
+      return module;
     }
   }
   return getDefaultCoreModuleObject(shipData, slot, slotToGroup[slot], slotToSlotName[slot]);
@@ -539,17 +545,20 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
       const classRatingNameMount = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + mount + preEngineered).toLowerCase();
 
       if (classRatingNameMount === moduleName) {
-
-        // TODO: handle Blueprint(s) and Experimental Effect
-        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
-
-        return {
+         const module = {
           Slot: slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
           Item: modules[i].symbol,
           On: true,
           Priority: 0,
           Health: 1
+        };
+
+        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
+        if (engineeringObject) {
+          module.Engineering = engineeringObject;
         }
+
+        return module;
       }
     }
   }
@@ -576,17 +585,20 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
       const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
       const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
       if (classRatingName === moduleName) {
-
-        // TODO: handle Blueprint(s) and Experimental Effect
-        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
-
-        return {
+        const module = {
           Slot: 'TinyHardpoint' + slotCount,
           Item: modules[i].symbol,
           On: true,
           Priority: 0,
           Health: 1
+        };
+
+        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
+        if (engineeringObject) {
+          module.Engineering = engineeringObject;
         }
+
+        return module;
       }
     }
   }
@@ -614,17 +626,20 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprin
       const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
       const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
       if (classRatingName === moduleName) {
-
-        // TODO: handle Blueprint(s) and Experimental Effect
-        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
-
-        return {
+        const module = {
           Slot: 'Slot' + String(slotCount).padStart(2, '0') + '_Size' + slotSize,
           Item: modules[i].symbol,
           On: true,
           Priority: 0,
           Health: 1
+        };
+
+        const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
+        if (engineeringObject) {
+          module.Engineering = engineeringObject;
         }
+
+        return module;
       }
     }
   }
@@ -633,7 +648,7 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprin
 }
 
 function getEngineeringObject(module, blueprints, experimentalEffect) {
-  if (blueprints.length === 0) return;
+  if (blueprints.length === 0) return null;
 
   const moduleMainBlueprint = {};
   const moduleOriginalFeatureValues = {};
@@ -672,11 +687,12 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
     }
   }
+
   const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
 
   return {
     Engineering: {
-      BlueprintID: null, // TODO: add this data to coriolis-data?
+      // BlueprintID: null, // TODO: should we add this property to coriolis-data?
       BlueprintName: moduleMainBlueprint.name,
       Level: moduleMainBlueprint.grade,
       Quality: 1,
@@ -846,7 +862,9 @@ export function shipFromSltfFormat(importString) {
     },
   };
 
+  console.log('SUCCESS!');
   console.log(shipObject);
+  // console.log(shipObject.data.Modules);
 
   return [shipObject];
 }
