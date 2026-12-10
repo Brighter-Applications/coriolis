@@ -663,6 +663,8 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
     const blueprintFeaturesForGrade = getBlueprintFeaturesForGrade(module.grp, blueprintName, blueprintGrade);
     for (const blueprintFeatureName in blueprintFeaturesForGrade) {
+      if (!module[ blueprintFeatureName ]) continue; // This particular feature, while part of the blueprint, is not applicable to this module
+
       if (!moduleOriginalFeatureValues[ blueprintFeatureName ]) {
         moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
       }
@@ -681,26 +683,29 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
           Label: blueprintFeatureLabel,
           Value: roundTo(modifiedFeatureValue, 6),
           OriginalValue: moduleOriginalFeatureValues[ blueprintFeatureName ],
-          LessIsGood: modification.higherbetter ? 1 : 0,
+          LessIsGood: modification.higherbetter ? 0 : 1,
         });
       }
 
     }
   }
 
-  const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
-
-  return {
-    Engineering: {
-      // BlueprintID: null, // TODO: should we add this property to coriolis-data?
-      BlueprintName: moduleMainBlueprint.name,
-      Level: moduleMainBlueprint.grade,
-      Quality: 1,
-      ExperimentalEffect: experimentalEffectKey,
-      ExperimentalEffect_Localised: experimentalEffect,
-      Modifiers: modifiers,
-    }
+  const engineeringObject = {
+    // BlueprintID: null, // TODO: should we add this property to coriolis-data?
+    BlueprintName: moduleMainBlueprint.name,
+    Level: moduleMainBlueprint.grade,
+    Quality: 1,
   };
+
+  const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
+  if (experimentalEffectKey) {
+    engineeringObject.ExperimentalEffect = experimentalEffectKey;
+    engineeringObject.ExperimentalEffect_Localised = experimentalEffect; // TODO: this data has capitalization inconsistencies
+  }
+
+  engineeringObject.Modifiers = modifiers; // Add modifiers last so we get the same element order as in the Journal's loadout event
+
+  return engineeringObject;
 }
 
 // ---[ get SLEF module arrays ]-------------------------
