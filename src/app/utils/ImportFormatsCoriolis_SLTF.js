@@ -76,6 +76,16 @@ function roundTo(number, decimalPlaces) {
   return Math.round(number * factor) / factor;
 }
 
+/**
+ * Strip any line comment from lines in the given array of lines
+ * @param {{string}[]} lines The array of lines
+ * @returns {{string}[]} The array of lines with comments removed
+ */
+function stripLineComments(lines) {
+  return lines.map(line =>
+    splitByUnescapedDelimiterAndTrim(line, "#")[0]
+  );
+}
 
 // ---[ lookup functions ]-------------------------
 
@@ -148,6 +158,35 @@ function getPlainTextLines(lines) {
 }
 
 /**
+ * Get a module of a certain type
+ * @param {{string}[]} lines
+ * @param {string} type
+ * @returns {{string}[]}
+ */
+function getModuleLinesByType(lines, type) {
+  const blockStartRegEx = new RegExp(`\^\s*\\[\s*${type}\s*\]\s*$`, 'i');
+  const blockEndRegEx = new RegExp(`\^\s*\\[\s*[a-z]+\s*\]\s*$`, 'i');
+
+  let modulesBlockStart = 0;
+  let modulesBlockEnd = 0;
+  for (let i = 2; i < lines.length; i++) {
+    if (modulesBlockStart === 0 && blockStartRegEx.test(lines[i])) {
+      modulesBlockStart = i;
+    } else if (modulesBlockStart > 0) {
+      if (blockEndRegEx.test(lines[i])) {
+        modulesBlockEnd = i;
+        break;
+      } else if (i === lines.length - 1) {
+        modulesBlockEnd = lines.length;
+        break;
+      }
+    }
+  }
+
+  return stripLineComments(lines.slice(modulesBlockStart, modulesBlockEnd));
+}
+
+/**
  * Get the part of a string that is enclosed by (non-escaped) < and > characters
  * @param {string} str
  * @returns {string}
@@ -175,36 +214,6 @@ function getAngleBracketEnclosedString(str) {
   }
 
   return '';
-}
-
-
-/**
- * Get a module of a certain type
- * @param {string} lines
- * @param {string} type
- * @returns {string}
- */
-function getModuleLinesByType(lines, type) {
-  const startRegEx = new RegExp(`\^\s*\\[\s*${type}\s*\]\s*$`, 'i');
-  const endRegEx = new RegExp(`\^\s*\\[\s*[a-z]+\s*\]\s*$`, 'i');
-
-  let modulesBlockStart = 0;
-  let modulesBlockEnd = 0;
-  for (let i = 2; i < lines.length; i++) {
-    if (modulesBlockStart === 0 && startRegEx.test(lines[i])) {
-      modulesBlockStart = i;
-    } else if (modulesBlockStart > 0) {
-      if (endRegEx.test(lines[i])) {
-        modulesBlockEnd = i;
-        break;
-      } else if (i === lines.length - 1) {
-        modulesBlockEnd = lines.length;
-        break;
-      }
-    }
-  }
-
-  return lines.slice(modulesBlockStart, modulesBlockEnd);
 }
 
 /**
@@ -262,21 +271,21 @@ function getSlot(line) {
 }
 
 /**
- * Get the ukName for a module
- * @param {string} line
- * @returns {string}
- */
-function getModuleName(line) {
-  return line.match(/^[a-z0-9]+\s*\|([^<]+)/i)[1].toLowerCase().trim();
-}
-
-/**
  * Get the size of a module
  * @param {string} line
  * @return {string}
  */
 function getSlotSize(line) {
   return line.match(/^([a-z0-9]+)\s*\|/i)[1].toLowerCase().trim();
+}
+
+/**
+ * Get the ukName for a module
+ * @param {string} line
+ * @returns {string}
+ */
+function getModuleName(line) {
+  return line.match(/^[a-z0-9]+\s*\|([^<]+)/i)[1].toLowerCase().trim();
 }
 
 function getEngineeringStrings(line) {
@@ -836,6 +845,8 @@ export function shipFromSltfFormat(importString) {
       Modules: getAllModules(ship, lines, shipData),
     },
   };
+
+  console.log(shipObject);
 
   return [shipObject];
 }
