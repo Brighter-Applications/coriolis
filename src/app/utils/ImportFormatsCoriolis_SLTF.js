@@ -143,6 +143,24 @@ function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
   return null;
 }
 
+/**
+ * Get the Value (=cost) of a module
+ * @param {string} moduleType
+ * @param {string} moduleGroup
+ * @param {string} moduleSymbol
+ * @returns {number|null}
+ */
+function lookupModuleValue(moduleType, moduleGroup, moduleSymbol) {
+  if (moduleSymbol === null) return null;
+
+  moduleSymbol = moduleSymbol.toLowerCase();
+  for (const module of Modules[ moduleType ][ moduleGroup ]) {
+    if (module.symbol.toLowerCase() === moduleSymbol) {
+      return module.cost;
+    }
+  }
+  return null;
+}
 
 // ---[ SLTF line functions ]-------------------------
 
@@ -375,10 +393,11 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
     if (bhShip === ship && bhArmour === armourName) {
       const module = {
         Slot: 'Armour',
-        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+        Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1
+        Health: 1,
+        Value: lookupModuleValue('standard', 'bh', modules[i].symbol),
       };
 
       const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
@@ -404,10 +423,11 @@ function getDefaultArmourModuleObject(ship) {
     if (modules[i]['ship'].toLowerCase() === ship && modules[i]['cost'] === 0) {
       return {
         Slot: 'Armour',
-        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+        Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1
+        Health: 1,
+        Value: lookupModuleValue('standard', 'bh', modules[i].symbol),
       };
     }
   }
@@ -424,7 +444,7 @@ function getCargoHatchObject() {
     Item: 'modularcargobaydoor',
     On: true,
     Priority: 0,
-    Health: 1
+    Health: 1,
   };
 }
 
@@ -438,7 +458,7 @@ function getVesselVoiceObject() {
     Item: 'voicepack_verity',
     On: true,
     Priority: 1,
-    Health: 1
+    Health: 1,
   };
 }
 
@@ -452,7 +472,7 @@ function getShipCockpitObject(ship) {
     Item: ship + '_cockpit',
     On: true,
     Priority: 1,
-    Health: 1
+    Health: 1,
   };
 }
 
@@ -476,10 +496,11 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
     if (classRatingName === moduleName) {
       const module = {
         Slot: slotToSlotName[slot],
-        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+        Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1
+        Health: 1,
+        Value: lookupModuleValue('standard', slotToGroup[slot], modules[i].symbol),
       };
 
       const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
@@ -497,23 +518,24 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
  * Get the default core module symbol for a ship
  * @param {object} shipData
  * @param {string} slot
- * @param {string} slotGroup
+ * @param {string} moduleGroup
  * @param {string} slotName
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
  */
-function getDefaultCoreModuleObject(shipData, slot, slotGroup, slotName) {
+function getDefaultCoreModuleObject(shipData, slot, moduleGroup, slotName) {
   const slotToIndex = {pp: 0, thr: 1, fsd: 2, ls: 3, pd: 4, sen: 5, ft: 6};
   const defaultClassRating = shipData.defaults.standard[ slotToIndex[slot] ];
-  const modules = Modules.standard[ slotGroup ];
+  const modules = Modules.standard[ moduleGroup ];
   for (let i = 0; i < modules.length; i++) {
     const classRating = modules[i].class + modules[i].rating;
     if (classRating === defaultClassRating) {
       return {
         Slot: slotName,
-        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+        Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1
+        Health: 1,
+        Value: lookupModuleValue('standard', moduleGroup, modules[i].symbol),
       };
     }
   }
@@ -547,11 +569,12 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
       if (classRatingNameMount === moduleName) {
          const module = {
           Slot: slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
-          Item: modules[i].symbol.toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
           On: true,
           Priority: 0,
-          Health: 1
-        };
+          Health: 1,
+          Value: lookupModuleValue('hardpoints', grp, modules[i].symbol),
+         };
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
         if (engineeringObject) {
@@ -587,10 +610,11 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
       if (classRatingName === moduleName) {
         const module = {
           Slot: 'TinyHardpoint' + slotCount,
-          Item: modules[i].symbol.toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
           On: true,
           Priority: 0,
-          Health: 1
+          Health: 1,
+          Value: lookupModuleValue('hardpoints', grp, modules[i].symbol),
         };
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
@@ -628,10 +652,11 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprin
       if (classRatingName === moduleName) {
         const module = {
           Slot: 'Slot' + String(slotCount).padStart(2, '0') + '_Size' + slotSize,
-          Item: modules[i].symbol.toLowerCase(), // Journal loadout event data has this in lower case for some reason.
+          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
           On: true,
           Priority: 0,
-          Health: 1
+          Health: 1,
+          Value: lookupModuleValue('internal', grp, modules[i].symbol),
         };
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
