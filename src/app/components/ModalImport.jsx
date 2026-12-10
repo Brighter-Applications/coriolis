@@ -11,7 +11,6 @@ import * as ImportFormatsEDSY from '../utils/ImportFormatsEDSY';
 import * as ImportFormatsInara from "../utils/ImportFormatsInara";
 import * as ImportFormatsED from "../utils/ImportFormatsED";
 import * as ImportFormatsCoriolis from "../utils/ImportFormatsCoriolis";
-import {isSltfFormat, shipFromSltfFormat} from "../utils/ImportFormatsCoriolis";
 
 /**
  * Import Modal
@@ -70,7 +69,8 @@ export default class ModalImport extends TranslatedComponent {
 
     try {
       if (ImportFormatsCoriolis.isSltfFormat(importString)) { // Coriolis SLTF header line found
-        this.setState(ImportFormatsCoriolis.shipFromSltfFormat(importString));
+        const importData = ImportFormatsCoriolis.shipFromSltfFormat(importString); // returns a SLEF object
+        this.setState(ImportFormatsInara.shipFromSlefFormat(importData));
         return;
       }
 
