@@ -162,6 +162,10 @@ function lookupModuleValue(moduleType, moduleGroup, moduleSymbol) {
   return null;
 }
 
+function lookupHullValue(ship) {
+  return Ships[ ship].properties.hullCost;
+}
+
 // ---[ SLTF line functions ]-------------------------
 
 /**
@@ -716,6 +720,8 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
   }
 
   const engineeringObject = {
+    // Engineer: null,
+    // EngineerID: null,
     // BlueprintID: null, // TODO: should we add this property to coriolis-data?
     BlueprintName: moduleMainBlueprint.name,
     Level: moduleMainBlueprint.grade,
@@ -881,20 +887,39 @@ export function isSltfFormat(importString) {
 export function shipFromSltfFormat(importString) {
   const lines = getPlainTextLines(importString);
   const [ship, shipName, shipData] = getShip(lines[1]);
+  const modules = getAllModules(ship, lines, shipData);
+
+  let ModulesValue = 0;
+  for (module of modules) {
+    ModulesValue += module.Value ?? 0;
+  }
 
   const shipObject = {
     header: {appName: 'Coriolis', appVersion: '1.0', appURL: 'https://coriolis.io/'},
     data: {
       timestamp: new Date().toISOString(),
+      event: 'Loadout',
       Ship: ship,
+      ShipID: null,
       ShipName: shipName,
-      Modules: getAllModules(ship, lines, shipData),
+      ShipIdent: null,
+      HullValue: lookupHullValue(ship),
+      ModulesValue: ModulesValue,
+      HullHealth: 1,
+      UnladenMass: null,
+      CargoCapacity: null,
+      MaxJumpRange: null,
+      FuelCapacity: {
+        Main: null,
+        Reserve: null,
+      },
+      Rebuy: null,
+      Modules: modules,
     },
   };
 
   console.log('SUCCESS!');
   console.log(shipObject);
-  // console.log(shipObject.data.Modules);
 
   return [shipObject];
 }
