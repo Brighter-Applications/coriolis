@@ -571,14 +571,21 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
       const classRatingNameMount = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + mount + preEngineered).toLowerCase();
 
       if (classRatingNameMount === moduleName) {
-         const module = {
+        const module = {
           Slot: slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
           Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
           On: true,
           Priority: 0,
-          Health: 1,
-          Value: lookupModuleValue('hardpoints', grp, modules[i].symbol),
-         };
+        };
+        if (modules[i].clip) {
+          module.AmmoInClip = modules[i].clip;
+        }
+        if (modules[i].ammo) {
+          module.AmmoInHopper = modules[i].ammo; // TODO: compensate for blueprints that modify ammo capacity
+        }
+        module.Health = 1;
+        module.Value = lookupModuleValue('hardpoints', grp, modules[i].symbol);
+
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
         if (engineeringObject) {
