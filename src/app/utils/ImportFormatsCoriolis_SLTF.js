@@ -317,7 +317,7 @@ function getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValu
   if (modificationMethod === 'overwrite') {
     // NOTE: in practice this currently {2026-12-09} only applies to blueprint features `burst` and `burstrof`, which are only
     //       applicable to merc coin pre-engineered modules: 'Double Screaming Fragment Cannon', and 'Rapid Phase Multi-Cannon'.
-    //       However, the value is not represented in SLEF export for these modules (could be an error in the SLEF export?!)...
+    //       However, the value is not represented in Game's loadout event for these modules...
 
     // modifiedFeatureValue = blueprintFeatureBestValue; // ...therefore, we omit setting a value.
   } else if (modificationMethod === 'multiplicative') {
@@ -375,7 +375,7 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
     if (bhShip === ship && bhArmour === armourName) {
       const module = {
         Slot: 'Armour',
-        Item: modules[i]['symbol'],
+        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
         On: true,
         Priority: 0,
         Health: 1
@@ -404,7 +404,7 @@ function getDefaultArmourModuleObject(ship) {
     if (modules[i]['ship'].toLowerCase() === ship && modules[i]['cost'] === 0) {
       return {
         Slot: 'Armour',
-        Item: modules[i]['symbol'],
+        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
         On: true,
         Priority: 0,
         Health: 1
@@ -476,7 +476,7 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
     if (classRatingName === moduleName) {
       const module = {
         Slot: slotToSlotName[slot],
-        Item: modules[i]['symbol'],
+        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
         On: true,
         Priority: 0,
         Health: 1
@@ -510,7 +510,7 @@ function getDefaultCoreModuleObject(shipData, slot, slotGroup, slotName) {
     if (classRating === defaultClassRating) {
       return {
         Slot: slotName,
-        Item: modules[i]['symbol'],
+        Item: modules[i]['symbol'].toLowerCase(), // Journal loadout event data has this in lower case for some reason.
         On: true,
         Priority: 0,
         Health: 1
@@ -547,7 +547,7 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
       if (classRatingNameMount === moduleName) {
          const module = {
           Slot: slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
-          Item: modules[i].symbol,
+          Item: modules[i].symbol.toLowerCase(), // Journal loadout event data has this in lower case for some reason.
           On: true,
           Priority: 0,
           Health: 1
@@ -587,7 +587,7 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
       if (classRatingName === moduleName) {
         const module = {
           Slot: 'TinyHardpoint' + slotCount,
-          Item: modules[i].symbol,
+          Item: modules[i].symbol.toLowerCase(), // Journal loadout event data has this in lower case for some reason.
           On: true,
           Priority: 0,
           Health: 1
@@ -628,7 +628,7 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprin
       if (classRatingName === moduleName) {
         const module = {
           Slot: 'Slot' + String(slotCount).padStart(2, '0') + '_Size' + slotSize,
-          Item: modules[i].symbol,
+          Item: modules[i].symbol.toLowerCase(), // Journal loadout event data has this in lower case for some reason.
           On: true,
           Priority: 0,
           Health: 1
