@@ -377,6 +377,38 @@ function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
   return blueprintFeatureValues.sort((a, b) => higherIsBetter ? b - a : a - b)[0];
 }
 
+
+/**
+ * Adds applicable feature modifications to the modifiers array
+  * @param {object} module The module to modify the feature for
+ * @param {string} featureName Feature name
+ * @param {object} moduleOriginalFeatureValues Map for the module original feature values
+ * @param {number} targetValue The target value for a feature
+ * @returns {object}
+ */
+function applyFeatureModifier(module, featureName, moduleOriginalFeatureValues, targetValue) {
+  if (!moduleOriginalFeatureValues[ featureName ]) { // TODO: this array is modified by reference. Check if we want to move it
+    moduleOriginalFeatureValues[ featureName ] = module[ featureName ];
+  }
+
+  const modification = Modifications.modifications[ featureName ];
+  if (modification.type === 'object') {
+    // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
+    // However, this feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
+    return null;
+  }
+
+  const label = lookupBlueprintFeatureLabel(module.grp, featureName);
+  const modifiedValue = getModifiedFeatureValue(featureName, moduleOriginalFeatureValues[ featureName ], targetValue, modification.method);
+
+  return {
+    Label: label,
+    Value: roundTo(modifiedValue, 6), // TODO: add rounding (either Integer or Float) to coriolis-data in Modifications.modifications
+    OriginalValue: moduleOriginalFeatureValues[ featureName ],
+    LessIsGood: modification.higherbetter ? 0 : 1,
+  };
+}
+
 // ---[ get SLEF objects functions ]-------------------------
 
 /**
@@ -701,6 +733,10 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     for (const blueprintFeatureName in blueprintFeaturesForGrade) {
       if (!module[ blueprintFeatureName ]) continue; // This particular feature, while part of the blueprint, is not applicable to this module
 
+
+      // TODO: replace loop body with applyFeatureModifier() call;
+
+
       if (!moduleOriginalFeatureValues[ blueprintFeatureName ]) {
         moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
       }
@@ -743,6 +779,8 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
     for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
       if (!module[ experimentalEffectFeatureName ]) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
+
+      // TODO: replace loop body with applyFeatureModifier() call;
 
       if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
         moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
