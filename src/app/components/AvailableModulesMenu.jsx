@@ -1973,7 +1973,7 @@ export default class AvailableModulesMenu extends TranslatedComponent {
         return false;
       });
 
-      console.log(`Search for "${query}" found ${filteredModules.length} modules out of ${allModulesForSearch.length} (ignoring category filters)`);
+      // console.log(`Search for "${query}" found ${filteredModules.length} modules out of ${allModulesForSearch.length} (ignoring category filters)`);
     }
 
     // Process filtered modules

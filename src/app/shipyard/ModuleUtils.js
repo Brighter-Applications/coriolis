@@ -211,7 +211,7 @@ export function findInternal(groupName, clss, rating, name) {
   for (let g in groups) {
     let group = groups[g];
     for (let i = 0, l = group.length; i < l; i++) {
-      if (group[i].class == clss && group[i].rating == rating && ((!name && !group[i].name) || group[i].name == name)) {
+      if (group[i].class == clss && group[i].rating == rating && (!name || group[i].name == name)) {
         return group[i];
       }
     }
@@ -446,7 +446,7 @@ export function getIntCategoriesForSlot(slot) {
   for (const grp in INTGRPCAT) {
     if (slot.eligible && !(grp in eligibleGroups)) {
       // If this group is not eligible for the slot, skip it
-      console.log(`Skipping group ${grp} as it is not eligible for the slot.`);
+      // console.log(`Skipping group ${grp} as it is not eligible for the slot.`);
       continue;
     }
     const group = Modules.internal[grp];
@@ -455,7 +455,7 @@ export function getIntCategoriesForSlot(slot) {
         if (m.class <= slot.maxClass) {
           if (!slot.eligible && (grp === 'crl')) {
             // 'crl' (Large Cargo Racks) can only be mounted in special 'Cargo' slots
-            console.log(`Skipping group ${grp} as it is not a Cargo slot.`);
+            // console.log(`Skipping group ${grp} as it is not a Cargo slot.`);
             continue;
           }
 

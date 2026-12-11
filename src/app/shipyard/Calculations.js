@@ -99,10 +99,10 @@ export function speed(mass, baseSpeed, thrusters, minthrust) {
 
   // DEBUG LOGGING
   if (thrusters instanceof Module && thrusters.name === 'Enhanced Performance') {
-    console.log('EPT Speed Calculation Debug:');
-    console.log('  Mass:', mass, 'Base Speed:', baseSpeed, 'MinThrust:', minthrust);
-    console.log('  Masses: min=', minMass, 'opt=', optMass, 'max=', maxMass);
-    console.log('  Muls: min=', minMul, 'opt=', optMul, 'max=', maxMul);
+    // console.log('EPT Speed Calculation Debug:');
+    // console.log('  Mass:', mass, 'Base Speed:', baseSpeed, 'MinThrust:', minthrust);
+    // console.log('  Masses: min=', minMass, 'opt=', optMass, 'max=', maxMass);
+    // console.log('  Muls: min=', minMul, 'opt=', optMul, 'max=', maxMul);
   }
 
   // Calculate mass curve multiplier (same as EDSY's getMassCurveMultiplier)
@@ -113,7 +113,7 @@ export function speed(mass, baseSpeed, thrusters, minthrust) {
 
   // DEBUG LOGGING
   if (thrusters instanceof Module && thrusters.name === 'Enhanced Performance') {
-    console.log('  Curve: xnorm=', xnorm.toFixed(4), 'exponent=', exponent.toFixed(4), 'ynorm=', ynorm.toFixed(4), 'speedMul=', curNavSpdMul.toFixed(4));
+    // console.log('  Curve: xnorm=', xnorm.toFixed(4), 'exponent=', exponent.toFixed(4), 'ynorm=', ynorm.toFixed(4), 'speedMul=', curNavSpdMul.toFixed(4));
   }
 
   // Apply EDSY formula: curNavSpdMul * topspd * (powerdistEngMul + minthrust * (1 - powerdistEngMul))
@@ -126,7 +126,7 @@ export function speed(mass, baseSpeed, thrusters, minthrust) {
 
   // DEBUG LOGGING
   if (thrusters instanceof Module && thrusters.name === 'Enhanced Performance') {
-    console.log('  Results (0-4 pips):', results.map(r => r.toFixed(1)));
+    // console.log('  Results (0-4 pips):', results.map(r => r.toFixed(1)));
   }
 
   return results;
@@ -281,10 +281,10 @@ export function calcSpeed(mass, baseSpeed, thrusters, minthrust, eng, boostFacto
   // DEBUG for EPT
   const isEPT = thrusters instanceof Module && thrusters.name === 'Enhanced Performance';
   if (isEPT && mass > 65) {
-    console.log('*** calcSpeed() called for EPT ***');
-    console.log('  mass:', mass, 'baseSpeed:', baseSpeed, 'minthrust:', minthrust, 'eng:', eng, 'boost:', boost);
-    console.log('  Masses:', minMass, '/', optMass, '/', maxMass);
-    console.log('  Muls:', minMul, '/', optMul, '/', maxMul);
+    // console.log('*** calcSpeed() called for EPT ***');
+    // console.log('  mass:', mass, 'baseSpeed:', baseSpeed, 'minthrust:', minthrust, 'eng:', eng, 'boost:', boost);
+    // console.log('  Masses:', minMass, '/', optMass, '/', maxMass);
+    // console.log('  Muls:', minMul, '/', optMul, '/', maxMul);
   }
 
   // Calculate mass curve multiplier (same as EDSY's getMassCurveMultiplier)
@@ -294,7 +294,7 @@ export function calcSpeed(mass, baseSpeed, thrusters, minthrust, eng, boostFacto
   const curNavSpdMul = minMul + ynorm * (maxMul - minMul);
 
   if (isEPT && mass > 65) {
-    console.log('  speedMul:', curNavSpdMul.toFixed(6));
+    // console.log('  speedMul:', curNavSpdMul.toFixed(6));
   }
 
   if (boost == true) {
@@ -302,7 +302,7 @@ export function calcSpeed(mass, baseSpeed, thrusters, minthrust, eng, boostFacto
     // boostFactor is actually (base boost speed / base speed), so multiply back
     const result = curNavSpdMul * baseSpeed * boostFactor;
     if (isEPT && mass > 65) {
-      console.log('  BOOST result:', result.toFixed(1), 'm/s');
+      // console.log('  BOOST result:', result.toFixed(1), 'm/s');
     }
     return result;
   } else {
@@ -311,7 +311,7 @@ export function calcSpeed(mass, baseSpeed, thrusters, minthrust, eng, boostFacto
     const powerdistEngMul = eng / 4;
     const result = curNavSpdMul * baseSpeed * (powerdistEngMul + minthrust_pct * (1 - powerdistEngMul));
     if (isEPT && mass > 65) {
-      console.log('  TOP SPEED result:', result.toFixed(1), 'm/s');
+      // console.log('  TOP SPEED result:', result.toFixed(1), 'm/s');
     }
     return result;
   }

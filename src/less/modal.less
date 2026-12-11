@@ -110,8 +110,25 @@
     }
   }
 
+  .proceed,
   .dismiss {
     background-color: @primary-bg;
+  }
+
+  .export-copy-wrapper {
+    position: relative;
+    color: @primary;
+  }
+
+  .export-copy-outer {
+    position: absolute;
+    top: -25px;
+    right: -16px;
+    font-size: 1.3em;
+  }
+
+  .export-copy-inner {
+    margin-top: -15px;
   }
 
   .mats-columns {
@@ -313,4 +330,12 @@
   strong {
     color: @primary-disabled;
   }
+}
+
+.imprt_text p {
+  margin-left: 0;
+}
+
+.imprt_text ul {
+  margin-left: 1em;
 }

@@ -283,7 +283,7 @@ export default class ModificationsMenu extends TranslatedComponent {
     const { m, onChange, ship } = props;
     const modifiableModifications = [];
     const modifications = [];
-    for (const modName of Modifications.modules[m.grp].modifications) {
+    for (const modName of Modifications.modules[m.grp].modifications.map(mod => mod.feature)) {
       if (!Modifications.modifications[modName].hidden) {
         const key = modName + (m.getModValue(modName) / 100 || 0);
         const editable = modName !== 'fallofffromrange';
@@ -371,7 +371,7 @@ export default class ModificationsMenu extends TranslatedComponent {
     this.context.tooltip(null);
     const { m, ship } = this.props;
     if (m.preEngineered && !m.preEngineered.canApplyExperimental) {
-      console.log('Cannot apply experimental effects to pre-engineered modules');
+      // console.log('Cannot apply experimental effects to pre-engineered modules');
       return; // Prevent applying experimental effects
     }
 
