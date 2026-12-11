@@ -334,21 +334,21 @@ function getEngineeringStrings(line) {
 
 // ---[ Engineering functions ]-------------------------
 
-function getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValues, blueprintFeatureBestValue, modificationMethod) {
+function getModifiedFeatureValue(featureName, featureOriginalValue, featureModificationValue, modificationMethod) {
   let modifiedFeatureValue = null;
   if (modificationMethod === 'overwrite') {
     // NOTE: in practice this currently {2026-12-09} only applies to blueprint features `burst` and `burstrof`, which are only
     //       applicable to merc coin pre-engineered modules: 'Double Screaming Fragment Cannon', and 'Rapid Phase Multi-Cannon'.
     //       However, the value is not represented in Game's loadout event for these modules...
 
-    // modifiedFeatureValue = blueprintFeatureBestValue; // ...therefore, we omit setting a value.
+    // modifiedFeatureValue = featureModificationValue; // ...therefore, we omit setting a value.
   } else if (modificationMethod === 'multiplicative') {
-    modifiedFeatureValue = moduleOriginalFeatureValues[blueprintFeatureName] + moduleOriginalFeatureValues[blueprintFeatureName] * blueprintFeatureBestValue;
-  } else if (blueprintFeatureName === 'explres' || blueprintFeatureName === 'kinres' || blueprintFeatureName === 'thermres' || blueprintFeatureName === 'causres') {
+    modifiedFeatureValue = featureOriginalValue + featureOriginalValue * featureModificationValue;
+  } else if (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres') {
     // Resistance modification have a method === 'additive', but use a separate formula
-    modifiedFeatureValue = moduleOriginalFeatureValues[blueprintFeatureName] + (1 - moduleOriginalFeatureValues[blueprintFeatureName]) * blueprintFeatureBestValue;
+    modifiedFeatureValue = featureOriginalValue + (1 - featureOriginalValue) * featureModificationValue;
   } else if (modificationMethod === 'additive') {
-    modifiedFeatureValue = moduleOriginalFeatureValues[blueprintFeatureName] + blueprintFeatureBestValue;
+    modifiedFeatureValue = featureOriginalValue + featureModificationValue;
   }
   return modifiedFeatureValue;
 }
@@ -713,7 +713,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
         const blueprintFeatureLabel = lookupBlueprintFeatureLabel(module.grp, blueprintFeatureName);
 
         const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
-        const modifiedFeatureValue = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValues, blueprintFeatureBestValue, modification.method);
+        const modifiedFeatureValue = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValues[ blueprintFeatureName ], blueprintFeatureBestValue, modification.method);
 
         modifiers.push({
           Label: blueprintFeatureLabel,
