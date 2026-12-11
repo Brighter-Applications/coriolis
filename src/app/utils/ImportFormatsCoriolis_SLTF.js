@@ -708,7 +708,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
       const modification = Modifications.modifications[ blueprintFeatureName ];
       if (modification.type === 'object') {
         // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
-        // However, this blueprint feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
+        // However, this feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
       } else {
         const blueprintFeatureLabel = lookupBlueprintFeatureLabel(module.grp, blueprintFeatureName);
 
@@ -717,7 +717,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
         modifiers.push({
           Label: blueprintFeatureLabel,
-          Value: roundTo(modifiedFeatureValue, 6),
+          Value: roundTo(modifiedFeatureValue, 6), // TODO: add rounding (either Integer or Float) to coriolis-data in Modifications.modifications
           OriginalValue: moduleOriginalFeatureValues[ blueprintFeatureName ],
           LessIsGood: modification.higherbetter ? 0 : 1,
         });
@@ -738,7 +738,34 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
   const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
   if (experimentalEffectKey) {
     engineeringObject.ExperimentalEffect = experimentalEffectKey;
-    engineeringObject.ExperimentalEffect_Localised = experimentalEffect; // TODO: this data has capitalization inconsistencies
+    engineeringObject.ExperimentalEffect_Localised = experimentalEffect; // TODO: this data has capitalization inconsistencies, fix in coriolis-data
+
+    const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
+    for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
+      if (!module[ experimentalEffectFeatureName ]) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
+
+      if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
+        moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
+      }
+
+      const modification = Modifications.modifications[ experimentalEffectFeatureName ];
+      if (modification.type === 'object') {
+        // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
+        // However, this feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
+      } else {
+        const blueprintFeatureLabel = lookupBlueprintFeatureLabel(module.grp, experimentalEffectFeatureName);
+
+        const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
+        const modifiedFeatureValue = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValues[ experimentalEffectFeatureName ], experimentalEffectFeatureValue, modification.method);
+
+        modifiers.push({
+          Label: blueprintFeatureLabel,
+          Value: roundTo(modifiedFeatureValue, 6), // TODO: add rounding (either Integer or Float) to coriolis-data in Modifications.modifications
+          OriginalValue: moduleOriginalFeatureValues[ experimentalEffectFeatureName ],
+          LessIsGood: modification.higherbetter ? 0 : 1,
+        });
+      }
+    }
   }
 
   engineeringObject.Modifiers = modifiers; // Add modifiers last so we get the same element order as in the Journal's loadout event
