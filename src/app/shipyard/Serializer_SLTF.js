@@ -118,7 +118,7 @@ function getModuleName(module) {
  * @returns {string}
  */
 function getModuleModificationsString(module) {
-  if (!module.blueprint.grade) return '';
+  if (!module.blueprint || !module.blueprint.grade) return '';
 
   // Note: Conflicting 'Overcharged' Blueprints exist due to FD's naming conventions.
   // Coriolis differentiates between the two by naming them 'Weapon_Overcharged' and 'MC_Overcharged'
