@@ -89,13 +89,12 @@ function stripLineComments(lines) {
 
 // ---[ lookup functions ]-------------------------
 
-function lookupFdShipKey(name) {
-  for (const ship in Ships) {
-    if (ship === name) {
-      return Ships[ship].fdShipKey;
-    }
-  }
-  return null;
+function lookupFdShipKey(ship) {
+  return Ships[ ship ].fdShipKey;
+}
+
+function lookupOptionalInternalSlotsForShip(ship) {
+  return Ships[ ship ].slots.internal
 }
 
 /**
@@ -319,6 +318,15 @@ function getModuleName(line) {
   return line.match(/^[a-z0-9]+\s*\|([^<]+)/i)[1].toLowerCase().trim();
 }
 
+function getShipOptionalInternalSlot(shipSlot){
+  if (typeof shipSlot === 'number') { // the 'standard' ship slots
+    return ['Slot', shipSlot];
+  }
+
+  return [shipSlot.name, shipSlot.class];
+}
+
+// ---[ Engineering functions ]-------------------------
 function getEngineeringStrings(line) {
   const str = getAngleBracketEnclosedString(line);
 
@@ -340,8 +348,6 @@ function getEngineeringStrings(line) {
     experimentalEffect
   ];
 }
-
-// ---[ Engineering functions ]-------------------------
 
 function getModifiedFeatureValue(featureName, featureOriginalValue, featureModificationValue, modificationMethod) {
   let modifiedFeatureValue = null;
@@ -385,7 +391,6 @@ function getBlueprintFeaturesForGrade(moduleGroup, blueprintName, blueprintGrade
 function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
   return blueprintFeatureValues.sort((a, b) => higherIsBetter ? b - a : a - b)[0];
 }
-
 
 /**
  * Adds applicable feature modifications to the modifiers array
@@ -438,9 +443,9 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
         Slot: 'Armour',
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event JSON has this in lower case for some reason
         On: true,
-        Priority: 0,
-        Health: 1,
-        Value: lookupModuleValue('standard', 'bh', modules[i].symbol),
+        // Priority: 0,
+        // Health: 1,
+        // Value: lookupModuleValue('standard', 'bh', modules[i].symbol),
       };
 
       const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
@@ -469,8 +474,8 @@ function getDefaultArmourModuleObject(ship) {
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1,
-        Value: lookupModuleValue('standard', 'bh', modules[i].symbol),
+        // Health: 1,
+        // Value: lookupModuleValue('standard', 'bh', modules[i].symbol),
       };
     }
   }
@@ -487,7 +492,21 @@ function getCargoHatchObject() {
     Item: 'modularcargobaydoor',
     On: true,
     Priority: 0,
-    Health: 1,
+    // Health: 1,
+  };
+}
+
+/**
+ * Get the Planetary Approach Suite module object
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Health: number}}
+ */
+function getPlanetaryApproachSuiteObject(){
+  return {
+    Slot: "PlanetaryApproachSuite",
+    Item: "int_planetapproachsuite_advanced",
+    On: true,
+    Priority: 1,
+    // Health: 1
   };
 }
 
@@ -501,7 +520,7 @@ function getVesselVoiceObject() {
     Item: 'voicepack_verity',
     On: true,
     Priority: 1,
-    Health: 1,
+    // Health: 1,
   };
 }
 
@@ -515,7 +534,7 @@ function getShipCockpitObject(ship) {
     Item: ship + '_cockpit',
     On: true,
     Priority: 1,
-    Health: 1,
+    // Health: 1,
   };
 }
 
@@ -542,8 +561,8 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1,
-        Value: lookupModuleValue('standard', slotToGroup[slot], modules[i].symbol),
+        // Health: 1,
+        // Value: lookupModuleValue('standard', slotToGroup[slot], modules[i].symbol),
       };
 
       const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
@@ -577,8 +596,8 @@ function getDefaultCoreModuleObject(shipData, slot, moduleGroup, slotName) {
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
         On: true,
         Priority: 0,
-        Health: 1,
-        Value: lookupModuleValue('standard', moduleGroup, modules[i].symbol),
+        // Health: 1,
+        // Value: lookupModuleValue('standard', moduleGroup, modules[i].symbol),
       };
     }
   }
@@ -622,8 +641,8 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
         if (modules[i].ammo) {
           module.AmmoInHopper = modules[i].ammo; // TODO: compensate for blueprints that modify ammo capacity
         }
-        module.Health = 1;
-        module.Value = lookupModuleValue('hardpoints', grp, modules[i].symbol);
+        // module.Health = 1;
+        // module.Value = lookupModuleValue('hardpoints', grp, modules[i].symbol);
 
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
@@ -663,8 +682,8 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
           Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
           On: true,
           Priority: 0,
-          Health: 1,
-          Value: lookupModuleValue('hardpoints', grp, modules[i].symbol),
+          // Health: 1,
+          // Value: lookupModuleValue('hardpoints', grp, modules[i].symbol),
         };
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
@@ -683,6 +702,7 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
 /**
  * Get a optional internal module object for a certain slot
  * @param {string} slot
+ * @param {string} slotType
  * @param {string} slotSize
  * @param {number} slotCount
  * @param {string} moduleName
@@ -690,7 +710,7 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
  * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
+function getOptionalModuleObject(slot, slotType, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.internal;
 
   for (const grp of Object.keys(moduleGroups)) {
@@ -701,12 +721,12 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprin
       const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
       if (classRatingName === moduleName) {
         const module = {
-          Slot: 'Slot' + String(slotCount).padStart(2, '0') + '_Size' + slotSize,
-          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
+          Slot: slotType + String(slotCount).padStart(2, '0') + (slotType === 'Slot' ? '_Size' + slotSize : ''),
+          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event JSON has this in lower case for some reason
           On: true,
           Priority: 0,
-          Health: 1,
-          Value: lookupModuleValue('internal', grp, modules[i].symbol),
+          // Health: 1,
+          // Value: lookupModuleValue('internal', grp, modules[i].symbol),
         };
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
@@ -718,6 +738,8 @@ function getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprin
       }
     }
   }
+
+  console.log('Module not found', slot, slotType, slotSize, slotCount, moduleName);
 
   return null;
 }
@@ -870,26 +892,45 @@ function getWeaponModules(lines) {
 
 /**
  * Get all the optional internal module objects
+ * @param {string} ship
  * @param {array} lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
  */
-function getOptionalModules(lines) {
+function getOptionalModules(ship,  lines) {
   const optionalModuleLines = getModuleLinesByType(lines, 'optional');
-  let slotCount = 0;
+  const optionalInternalSlots = lookupOptionalInternalSlotsForShip(ship);
 
-  const optionalModules = [];
+  const slotsCount = {};
+  const optionalModulesByType = {Slot: []}; // Coriolis expects the first slot to be a 'standard' slot
   for (let i = 1; i < optionalModuleLines.length; i++) {
     const slot = getSlot(optionalModuleLines[i]);
     const slotSize = getSlotSize(optionalModuleLines[i]).slice(1);
     const moduleName= getModuleName(optionalModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
-    slotCount++;
 
-    const optionalModule = getOptionalModuleObject(slot, slotSize, slotCount, moduleName, blueprints, experimentalEffect)
+    let shipSlotType, shipSlotSize = null;
+    do {
+      [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(optionalInternalSlots.shift());
+    }
+    while (shipSlotSize > slotSize); // Skip any ship slots, that have not been defined in the SLTF data
+
+    slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
+
+    const optionalModule = getOptionalModuleObject(slot, shipSlotType, slotSize, slotsCount[shipSlotType], moduleName, blueprints, experimentalEffect)
     if (optionalModule !== null) {
-      optionalModules.push(optionalModule);
+      (optionalModulesByType[shipSlotType] ??= []).push(optionalModule);
     }
   }
+
+  console.log(optionalModulesByType);
+
+
+  const optionalModules = [];
+  for (const optionalModuleType in optionalModulesByType) { // Coriolis expects the slot of the same type to be sequential
+    optionalModules.push(... optionalModulesByType[optionalModuleType]);
+  }
+
+  console.log(optionalModules);
 
   return optionalModules;
 }
@@ -897,8 +938,9 @@ function getOptionalModules(lines) {
 function getStaticModules(ship) {
   const staticModules = [];
 
-  staticModules.push(getVesselVoiceObject());
-  staticModules.push(getShipCockpitObject(ship));
+  // staticModules.push(getPlanetaryApproachSuiteObject());
+  // staticModules.push(getVesselVoiceObject());
+  // staticModules.push(getShipCockpitObject(ship));
   staticModules.push(getCargoHatchObject());
 
   return staticModules;
@@ -910,7 +952,7 @@ function getAllModules(ship, lines, shipData) {
   modules.push(... getWeaponModules(lines));
   modules.push(... getUtilityModules(lines));
   modules.push(... getCoreModules(ship, lines, shipData));
-  modules.push(... getOptionalModules(lines));
+  modules.push(... getOptionalModules(ship, lines));
   modules.push(... getStaticModules(ship));
 
   return modules;
@@ -946,23 +988,23 @@ export function shipFromSltfFormat(importString) {
   const shipObject = {
     header: {appName: 'Coriolis', appVersion: '1.0', appURL: 'https://coriolis.io/'},
     data: {
-      timestamp: new Date().toISOString(),
-      event: 'Loadout',
+      // timestamp: new Date().toISOString(),
+      // event: 'Loadout',
       Ship: ship,
-      ShipID: null,
+      // ShipID: null,
       ShipName: shipName,
-      ShipIdent: null,
-      HullValue: lookupHullValue(ship),
-      ModulesValue: ModulesValue,
-      HullHealth: 1,
-      UnladenMass: null,
-      CargoCapacity: null,
-      MaxJumpRange: null,
-      FuelCapacity: {
-        Main: null,
-        Reserve: null,
-      },
-      Rebuy: null,
+      // ShipIdent: null,
+      // HullValue: lookupHullValue(ship),
+      // ModulesValue: ModulesValue,
+      // HullHealth: 1,
+      // UnladenMass: null,
+      // CargoCapacity: null,
+      // MaxJumpRange: null,
+      // FuelCapacity: {
+      //   Main: null,
+      //   Reserve: null,
+      // },
+      // Rebuy: null,
       Modules: modules,
     },
   };
