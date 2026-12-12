@@ -99,6 +99,7 @@ export function isFullBackupFormat(importJson) { // Using Coriolis Backup JSON
 /**
  * Import a text build from Coriolis SLTF plain-text format
  * @param  {string} importString The plain-text string in SLTF format
+ * @return {object} the SLEF object wrapped in an array
  */
 export function shipFromSltfFormat(importString) {
   return CoriolisSltf.shipFromSltfFormat(importString);
