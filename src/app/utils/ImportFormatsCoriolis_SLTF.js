@@ -326,25 +326,6 @@ function getEngineeringStrings(line) {
   ];
 }
 
-function getModifiedFeatureValue(featureName, featureOriginalValue, featureModificationValue, modificationMethod) {
-  let modifiedFeatureValue = null;
-  if (modificationMethod === 'overwrite') {
-    // NOTE: in practice this currently {2026-12-09} only applies to blueprint features `burst` and `burstrof`, which are only
-    //       applicable to merc coin pre-engineered modules: 'Double Screaming Fragment Cannon', and 'Rapid Phase Multi-Cannon'.
-    //       However, the value is not represented in Game's loadout event for these modules...
-
-    // modifiedFeatureValue = featureModificationValue; // ...therefore, we omit setting a value.
-  } else if (modificationMethod === 'multiplicative') {
-    modifiedFeatureValue = featureOriginalValue + featureOriginalValue * featureModificationValue;
-  } else if (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres') {
-    // Resistance modification have a method === 'additive', but use a separate formula
-    modifiedFeatureValue = featureOriginalValue + (1 - featureOriginalValue) * featureModificationValue;
-  } else if (modificationMethod === 'additive') {
-    modifiedFeatureValue = featureOriginalValue + featureModificationValue;
-  }
-  return modifiedFeatureValue;
-}
-
 function getBlueprintNameAndGrade(blueprintString) {
   const blueprintName = blueprintString.match(/^\s*(.+)\s+G\d$/)[1].toLowerCase();
   const blueprintGrade = Number(blueprintString.match(/^.+\s+G(\d)$/)[1]);
@@ -371,29 +352,34 @@ function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
 
 /**
  * Adds applicable feature modifications to the modifiers array
-  * @param {object} module The module to modify the feature for
  * @param {string} featureName Feature name
- * @param {object} moduleOriginalFeatureValues Map for the module original feature values
- * @param {number} targetValue The target value for a feature
+ * @param {number} featureCurrentValue Map for the module original feature values
+ * @param {number} featureModificationValue The target value for a feature
  * @returns {object}
  */
-function getFeatureModifier(module, featureName, moduleOriginalFeatureValues, targetValue) {
+function getModifiedFeatureValue(featureName, featureCurrentValue, featureModificationValue) {
   const modification = Modifications.modifications[ featureName ];
-  if (modification.type === 'object') {
-    // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
-    // However, this feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
+  if (modification.method === 'overwrite') {
+    // overwrite method modifications completely replace the original value. However, this feature is NOT represented in SLEF export
+    // for these modules, and therefore we do not push modification with method overwrite to the modifiers.
     return null;
   }
 
-  const label = lookupBlueprintFeatureLabel(module.grp, featureName);
-  const modifiedValue = getModifiedFeatureValue(featureName, moduleOriginalFeatureValues[ featureName ], targetValue, modification.method);
+  if (modification.method === 'multiplicative') {
+    return featureCurrentValue + featureCurrentValue * featureModificationValue;
+  }
 
-  return {
-    Label: label,
-    Value: roundTo(modifiedValue, 6), // TODO: add rounding (either Integer or Float) to coriolis-data in Modifications.modifications
-    OriginalValue: moduleOriginalFeatureValues[ featureName ],
-    LessIsGood: modification.higherbetter ? 0 : 1,
-  };
+  if (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres') {
+    // Resistance modification have a method === 'additive', but '...res' features use a separate formula
+    return featureCurrentValue + (1 - featureCurrentValue) * featureModificationValue;
+  }
+
+  if (modification.method === 'additive') {
+    return featureCurrentValue + featureModificationValue;
+  }
+
+  console.log('Found unknown modification method "' + modification.method + '"');
+  return null;
 }
 
 // ---[ get SLEF objects functions ]-------------------------
@@ -667,10 +653,14 @@ function getOptionalModuleObject(slot, slotType, slotSize, slotCount, moduleName
 function getEngineeringObject(module, blueprints, experimentalEffect) {
   if (blueprints.length === 0) return null;
 
+
+  console.log('---[ getEngineeringObject( '+module.name+' ) ]--------------------');
+
+
   const moduleMainBlueprint = {};
   const moduleOriginalFeatureValues = {};
 
-  const modifiers = [];
+  const modifiedFeatureValues = {};
   for (const blueprintString of blueprints) {
     const [blueprintName, blueprintGrade] = getBlueprintNameAndGrade(blueprintString);
     if (!moduleMainBlueprint.name) {
@@ -687,17 +677,17 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
       }
 
       const modification = Modifications.modifications[ blueprintFeatureName ];
+      const moduleOriginalFeatureValue = modifiedFeatureValues[ blueprintFeatureName ] ?? moduleOriginalFeatureValues[ blueprintFeatureName ];
       const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
-      const blueprintModifier = getFeatureModifier(module, blueprintFeatureName, moduleOriginalFeatureValues, blueprintFeatureBestValue)
+      const blueprintModifier = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValue, blueprintFeatureBestValue);
+
       if (blueprintModifier !== null) {
-        modifiers.push(blueprintModifier);
+        modifiedFeatureValues[ blueprintFeatureName ] = blueprintModifier;
       }
     }
   }
 
   const engineeringObject = {
-    // Engineer: null,
-    // EngineerID: null,
     // BlueprintID: null, // TODO: should we add this property to coriolis-data?
     BlueprintName: moduleMainBlueprint.name,
     Level: moduleMainBlueprint.grade,
@@ -707,7 +697,6 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
   const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
   if (experimentalEffectKey) {
     engineeringObject.ExperimentalEffect = experimentalEffectKey;
-    engineeringObject.ExperimentalEffect_Localised = experimentalEffect; // TODO: this data has capitalization inconsistencies, fix in coriolis-data
 
     const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
     for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
@@ -717,12 +706,34 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
         moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ];
       }
 
-      const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
-      const experimentalEffectModifier = getFeatureModifier(module, experimentalEffectFeatureName, moduleOriginalFeatureValues, experimentalEffectFeatureValue)
+      const moduleOriginalFeatureValue = modifiedFeatureValues[ experimentalEffectFeatureName ] ?? moduleOriginalFeatureValues[ experimentalEffectFeatureName ];
+      let experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
+      if (experimentalEffectFeatureName === 'explres' || experimentalEffectFeatureName === 'kinres' || experimentalEffectFeatureName === 'thermres' || experimentalEffectFeatureName === 'causres') {
+        experimentalEffectFeatureValue /= 100; // for some inexplicable reason, somebody decided to write experimental effect resistances (and ONLY for experimental effects and then ONLY resistances ) as percentage numbers, instead of fractions.
+      }
+      const experimentalEffectModifier = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValue, experimentalEffectFeatureValue)
       if (experimentalEffectModifier !== null) {
-        modifiers.push(experimentalEffectModifier);
+        modifiedFeatureValues[ experimentalEffectFeatureName ] = experimentalEffectModifier;
       }
     }
+  }
+
+
+  // pack into object
+  const modifiers = [];
+  for (const featureName in modifiedFeatureValues) {
+    const modifierLabel = lookupBlueprintFeatureLabel(module.grp, featureName);
+    const modifiedValue = modifiedFeatureValues[ featureName ];
+    const modifiedOriginalValue = moduleOriginalFeatureValues[ featureName ];
+    const lessIsGood = Modifications.modifications[ featureName ].higherbetter ? 0 : 1;
+    const isPercentageModification = (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres'); // Yep, that inexplicable case again
+
+    modifiers.push({
+      Label: modifierLabel,
+      Value: roundTo(isPercentageModification ? modifiedValue * 100 : modifiedValue, 6),
+      OriginalValue: roundTo(isPercentageModification ? modifiedOriginalValue * 100 : modifiedOriginalValue, 6),
+      LessIsGood: lessIsGood,
+    });
   }
 
   engineeringObject.Modifiers = modifiers; // Add modifiers last so we get the same element order as in the Journal's loadout event
