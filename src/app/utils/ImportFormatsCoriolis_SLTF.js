@@ -89,6 +89,15 @@ function stripLineComments(lines) {
 
 // ---[ lookup functions ]-------------------------
 
+function lookupFdShipKey(name) {
+  for (const ship in Ships) {
+    if (ship === name) {
+      return Ships[ship].fdShipKey;
+    }
+  }
+  return null;
+}
+
 /**
  * Get the fdev key for a blueprint
  * @param {string} moduleGroup
@@ -119,7 +128,7 @@ function lookupBlueprintFeatureLabel(moduleGroup, blueprintFeatureName) {
   blueprintFeatureName = blueprintFeatureName.toLowerCase();
   for (const moduleModification of Modifications.modules[ moduleGroup ].modifications) {
     if (moduleModification.feature.toLowerCase() === blueprintFeatureName) {
-      return moduleModification.fDevName;
+      return moduleModification.fdName;
     }
   }
   return null;
@@ -386,11 +395,7 @@ function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
  * @param {number} targetValue The target value for a feature
  * @returns {object}
  */
-function applyFeatureModifier(module, featureName, moduleOriginalFeatureValues, targetValue) {
-  if (!moduleOriginalFeatureValues[ featureName ]) { // TODO: this array is modified by reference. Check if we want to move it
-    moduleOriginalFeatureValues[ featureName ] = module[ featureName ];
-  }
-
+function getFeatureModifier(module, featureName, moduleOriginalFeatureValues, targetValue) {
   const modification = Modifications.modifications[ featureName ];
   if (modification.type === 'object') {
     // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
@@ -420,16 +425,18 @@ function applyFeatureModifier(module, featureName, moduleOriginalFeatureValues, 
  * @returns {{Slot: string, Item: string, On: boolean}}
  */
 function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect) {
+  const fdShipKey = lookupFdShipKey(ship);
+
   const modules = Modules.standard.bh;
   for (let i = 0; i < modules.length; i++) {
-    const bhShip = modules[i].ship.toLowerCase();
-    const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
-    const bhArmour = (modules[i].name + preEngineered).toLowerCase()
+    const moduleRestrictedToShip = modules[i].ship.toLowerCase();
+    const modulePreEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
+    const moduleArmour = (modules[i].name + modulePreEngineered).toLowerCase()
 
-    if (bhShip === ship && bhArmour === armourName) {
+    if (moduleRestrictedToShip === fdShipKey && moduleArmour === armourName) {
       const module = {
         Slot: 'Armour',
-        Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
+        Item: modules[i].symbol.toLowerCase(), // Journal Loadout event JSON has this in lower case for some reason
         On: true,
         Priority: 0,
         Health: 1,
@@ -733,32 +740,16 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     for (const blueprintFeatureName in blueprintFeaturesForGrade) {
       if (!module[ blueprintFeatureName ]) continue; // This particular feature, while part of the blueprint, is not applicable to this module
 
-
-      // TODO: replace loop body with applyFeatureModifier() call;
-
-
       if (!moduleOriginalFeatureValues[ blueprintFeatureName ]) {
-        moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
+        moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ];
       }
 
       const modification = Modifications.modifications[ blueprintFeatureName ];
-      if (modification.type === 'object') {
-        // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
-        // However, this feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
-      } else {
-        const blueprintFeatureLabel = lookupBlueprintFeatureLabel(module.grp, blueprintFeatureName);
-
-        const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
-        const modifiedFeatureValue = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValues[ blueprintFeatureName ], blueprintFeatureBestValue, modification.method);
-
-        modifiers.push({
-          Label: blueprintFeatureLabel,
-          Value: roundTo(modifiedFeatureValue, 6), // TODO: add rounding (either Integer or Float) to coriolis-data in Modifications.modifications
-          OriginalValue: moduleOriginalFeatureValues[ blueprintFeatureName ],
-          LessIsGood: modification.higherbetter ? 0 : 1,
-        });
+      const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
+      const blueprintModifier = getFeatureModifier(module, blueprintFeatureName, moduleOriginalFeatureValues, blueprintFeatureBestValue)
+      if (blueprintModifier !== null) {
+        modifiers.push(blueprintModifier);
       }
-
     }
   }
 
@@ -780,28 +771,14 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
       if (!module[ experimentalEffectFeatureName ]) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
 
-      // TODO: replace loop body with applyFeatureModifier() call;
-
       if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
-        moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ]; // Capture the original base (=unmodified) value of this feature, for this module
+        moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ];
       }
 
-      const modification = Modifications.modifications[ experimentalEffectFeatureName ];
-      if (modification.type === 'object') {
-        // Object-type modifications (e.g. damagedist) represent an overwrite value, completely replacing the original value
-        // However, this feature is not represented in SLEF export for these modules(?), and therefore we omit pushing this info onto the modifiers array
-      } else {
-        const blueprintFeatureLabel = lookupBlueprintFeatureLabel(module.grp, experimentalEffectFeatureName);
-
-        const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
-        const modifiedFeatureValue = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValues[ experimentalEffectFeatureName ], experimentalEffectFeatureValue, modification.method);
-
-        modifiers.push({
-          Label: blueprintFeatureLabel,
-          Value: roundTo(modifiedFeatureValue, 6), // TODO: add rounding (either Integer or Float) to coriolis-data in Modifications.modifications
-          OriginalValue: moduleOriginalFeatureValues[ experimentalEffectFeatureName ],
-          LessIsGood: modification.higherbetter ? 0 : 1,
-        });
+      const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
+      const experimentalEffectModifier = getFeatureModifier(module, experimentalEffectFeatureName, moduleOriginalFeatureValues, experimentalEffectFeatureValue)
+      if (experimentalEffectModifier !== null) {
+        modifiers.push(experimentalEffectModifier);
       }
     }
   }
