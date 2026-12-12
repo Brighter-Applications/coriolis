@@ -17,7 +17,7 @@ export function isSlefFormat(importJson) {
  * Import SLEF formatted builds. Sets state to a map of the builds on success
  * and flags if there was only a single build.
  *
- * @param  {string} importData - Array of the list of builds.
+ * @param  {object} importData - Array of the list of builds.
  * @throws {string} If parse / import fails
  */
 export function shipFromSlefFormat(importData) {
