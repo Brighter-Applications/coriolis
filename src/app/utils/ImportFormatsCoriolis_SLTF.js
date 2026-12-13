@@ -707,10 +707,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
       }
 
       const moduleOriginalFeatureValue = modifiedFeatureValues[ experimentalEffectFeatureName ] ?? moduleOriginalFeatureValues[ experimentalEffectFeatureName ];
-      let experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
-      if (experimentalEffectFeatureName === 'explres' || experimentalEffectFeatureName === 'kinres' || experimentalEffectFeatureName === 'thermres' || experimentalEffectFeatureName === 'causres') {
-        experimentalEffectFeatureValue /= 100; // for some inexplicable reason, somebody decided to write experimental effect resistances (and ONLY for experimental effects and then ONLY resistances ) as percentage numbers, instead of fractions.
-      }
+      const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
       const experimentalEffectModifier = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValue, experimentalEffectFeatureValue)
       if (experimentalEffectModifier !== null) {
         modifiedFeatureValues[ experimentalEffectFeatureName ] = experimentalEffectModifier;
@@ -726,7 +723,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     const modifiedValue = modifiedFeatureValues[ featureName ];
     const modifiedOriginalValue = moduleOriginalFeatureValues[ featureName ];
     const lessIsGood = Modifications.modifications[ featureName ].higherbetter ? 0 : 1;
-    const isPercentageModification = (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres'); // Yep, that inexplicable case again
+    const isPercentageModification = (Modifications.modifications[ featureName ].type === 'percentage');
 
     modifiers.push({
       Label: modifierLabel,
