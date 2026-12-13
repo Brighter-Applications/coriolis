@@ -782,7 +782,7 @@ export default class Ship {
       this.recalculateDps();
       this.recalculateHps();
       this.recalculateEps();
-    } else if (name === 'explres' || name === 'kinres' || name === 'thermres') {
+    } else if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
       // Could be for shields or armour
       this.recalculateArmour();
       this.recalculateShield();

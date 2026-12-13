@@ -88,7 +88,7 @@ export default class Module {
     }
     if (!valueiswithspecial) {
       // Resistance modifiers scale with the base value.
-      if (name === 'kinres' || name === 'thermres' || name === 'causres' || name === 'explres') {
+      if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
         let baseValue = this.get(name, false);
         value = (1 - baseValue) * value;
       }
