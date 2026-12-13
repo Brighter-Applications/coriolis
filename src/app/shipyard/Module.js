@@ -34,6 +34,13 @@ export default class Module {
     return new Module(JSON.parse(JSON.stringify(this)));
   }
 
+  _getSpecialModifierValueForResistances(name, value) {
+    const isResistance = name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres';
+
+    return isResistance ? value / 100 : value;
+  }
+
+
   /**
    * Get a value for a given modification
    * @param {Number} name The name of the modification
@@ -58,7 +65,8 @@ export default class Module {
         const multiplier = modification.type === 'percentage' ? 10000 : 100;
         if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
           // Apply resistance modding mechanisms to special effects subsequently
-          result = result + modifierActions[name] * (1 - (this[name] + result / multiplier)) * 100;
+          const specialValue = this._getSpecialModifierValueForResistances(name, modifierActions[name]);
+          result = result + specialValue * (1 - (this[name] + result / multiplier)) * 10000;
         } else if (modification.method === 'additive') {
           result = result + modifierActions[name] * 100;
         } else if (modification.method === 'overwrite') {
@@ -100,7 +108,7 @@ export default class Module {
         const modification = Modifications.modifications[name];
         if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
           let res = (this[name] ? this[name] : 0) + value / 10000;
-          let experimental = modifierActions[name] / 100;
+          let experimental = this._getSpecialModifierValueForResistances(name, modifierActions[name]);
           value = (experimental - res) / (experimental - 1) - this[name];
           value *= 10000;
           // value = ((baseMult - value / 10000) / (1 - modifierActions[name] / 100) - baseMult) * -10000;
