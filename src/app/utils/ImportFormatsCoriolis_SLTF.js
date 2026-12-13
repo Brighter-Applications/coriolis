@@ -86,6 +86,12 @@ function hasNonNullProperty(object, property) {
   return (Object.hasOwn(object, property) && object[property] !== null);
 }
 
+// ---[ lookup constants ]-------------------------
+
+const FEATURES_REQUIRING_MULTIPLIER = [
+  'hullboost', 'explres', 'kinres', 'thermres', 'causres',
+];
+
 // ---[ lookup functions ]-------------------------
 
 function lookupFdShipKey(ship) {
@@ -681,7 +687,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     for (const blueprintFeatureName in blueprintFeaturesForGrade) {
       if (!hasNonNullProperty(module, blueprintFeatureName)) continue; // This particular feature, while part of the blueprint, is not applicable to this module
 
-      if (!moduleOriginalFeatureValues[ blueprintFeatureName ]) {
+      if (!hasNonNullProperty(moduleOriginalFeatureValues, blueprintFeatureName)) {
         moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ];
       }
 
@@ -717,13 +723,12 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
       const moduleOriginalFeatureValue = modifiedFeatureValues[ experimentalEffectFeatureName ] ?? moduleOriginalFeatureValues[ experimentalEffectFeatureName ];
       const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
-      const experimentalEffectModifier = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValue, experimentalEffectFeatureValue)
+      const experimentalEffectModifier = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValue, experimentalEffectFeatureValue);
       if (experimentalEffectModifier !== null) {
         modifiedFeatureValues[ experimentalEffectFeatureName ] = experimentalEffectModifier;
       }
     }
   }
-
 
   // pack into object
   const modifiers = [];
@@ -732,12 +737,12 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     const modifiedValue = modifiedFeatureValues[ featureName ];
     const modifiedOriginalValue = moduleOriginalFeatureValues[ featureName ];
     const lessIsGood = Modifications.modifications[ featureName ].higherbetter ? 0 : 1;
-    const isResistanceModification = (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres'); // resistances are just different
+    const needsMultiplying = FEATURES_REQUIRING_MULTIPLIER.includes(featureName); // Some modules are just different :-(
 
     modifiers.push({
       Label: modifierLabel,
-      Value: roundTo(isResistanceModification ? modifiedValue * 100 : modifiedValue, 6),
-      OriginalValue: roundTo(isResistanceModification ? modifiedOriginalValue * 100 : modifiedOriginalValue, 6),
+      Value: roundTo(needsMultiplying ? modifiedValue * 100 : modifiedValue, 6),
+      OriginalValue: roundTo(needsMultiplying ? modifiedOriginalValue * 100 : modifiedOriginalValue, 6),
       LessIsGood: lessIsGood,
     });
   }
