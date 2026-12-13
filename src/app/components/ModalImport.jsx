@@ -69,7 +69,7 @@ export default class ModalImport extends TranslatedComponent {
 
     try {
       if (ImportFormatsCoriolis.isSltfFormat(importString)) { // Coriolis SLTF header line found
-        const importData = ImportFormatsCoriolis.shipFromSltfFormat(importString); // returns a SLEF object
+        const importData = ImportFormatsCoriolis.getSlefFromSltfFormat(importString); // returns a SLEF object
         this.setState(ImportFormatsInara.shipFromSlefFormat(importData));
         return;
       }

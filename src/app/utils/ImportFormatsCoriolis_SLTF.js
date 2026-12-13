@@ -63,7 +63,7 @@ function splitByUnescapedDelimiterAndTrim(str, delimiter) {
 }
 
 /**
- * Round a float to the given number of decimal places
+ * Round a number to the given number of decimal places
  * @param {number|null} number The number to round
  * @param {number} decimalPlaces The number of decimal places
  * @returns {number|null} The rounded number
@@ -77,10 +77,10 @@ function roundTo(number, decimalPlaces) {
 }
 
 /**
- * Check if a property exists on an object, and has a non-null value.
- * @param {object} object The object to check on
+ * Check if a property exists on an object, and has a non-null value
+ * @param {Object} object The object to check on
  * @param {string} property The property to check for
- * @returns {boolean} True if the
+ * @returns {boolean} True if the property exists and is not null
  */
 function hasNonNullProperty(object, property) {
   return (Object.hasOwn(object, property) && object[property] !== null);
@@ -88,8 +88,20 @@ function hasNonNullProperty(object, property) {
 
 // ---[ lookup constants ]-------------------------
 
+/**
+ * An array that lists each feature that needs to be represented/displayed as a percentage value, rather than a decimal value
+ * @type {string[]}
+ */
 const FEATURES_REQUIRING_MULTIPLIER = [
   'hullboost', 'explres', 'kinres', 'thermres', 'causres',
+];
+
+/**
+ * An array that lists each feature that needs to be represented/displayed as am integer value, rather than a float value
+ * @type {string[]}
+ */
+const FEATURES_REQUIRING_INTEGER_VALUE = [
+  'ammo', 'clip', 'modules',
 ];
 
 // ---[ lookup functions ]-------------------------
@@ -161,7 +173,7 @@ function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
 /**
  * Split a plain-text string into an array of lines, trimming leading and trailing whitespace, collapsing multiple consecutive white into a single space, and skipping empty lines
  * @param {string} lines
- * @returns {array}
+ * @returns {Array}
  */
 function getPlainTextLines(lines) {
   return lines.split(/\r?\n/)
@@ -371,7 +383,7 @@ function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
  * @param {string} featureName Feature name
  * @param {number} featureCurrentValue Map for the module original feature values
  * @param {number} featureModificationValue The target value for a feature
- * @returns {object}
+ * @returns {Object}
  */
 function getModifiedFeatureValue(featureName, featureCurrentValue, featureModificationValue) {
   const modification = Modifications.modifications[ featureName ];
@@ -396,6 +408,81 @@ function getModifiedFeatureValue(featureName, featureCurrentValue, featureModifi
 
   console.log('Found unknown modification method "' + modification.method + '"');
   return null;
+}
+
+/**
+ * Applies the blueprints to the module, in order, and works out the modified feature values. The first blueprint sets the main blueprint
+ * @param {Object} module - Module data. Read only, never modified
+ * @param {string[]} blueprints - Blueprint strings, applied in order
+ * @returns {Array} [moduleMainBlueprint, moduleOriginalFeatureValues, modifiedFeatureValues] the first blueprint, original value for each affected feature, and the modified value for each affected feature
+ */
+function applyBlueprints(module, blueprints) {
+  const moduleMainBlueprint = {};
+  const moduleOriginalFeatureValues = {};
+  const modifiedFeatureValues = {};
+
+  for (const blueprintString of blueprints) {
+    const [blueprintName, blueprintGrade] = getBlueprintNameAndGrade(blueprintString);
+    if (!moduleMainBlueprint.name) { // The 'main' blueprint is simply the first blueprint TODO: check this assumption
+      moduleMainBlueprint.name = lookupBlueprintKey(module.grp, blueprintName);
+      moduleMainBlueprint.grade = blueprintGrade;
+    }
+
+    const blueprintFeaturesForGrade = getBlueprintFeaturesForGrade(module.grp, blueprintName, blueprintGrade);
+    for (const blueprintFeatureName in blueprintFeaturesForGrade) {
+      if (!hasNonNullProperty(module, blueprintFeatureName)) continue; // This particular feature, while part of the blueprint, is not applicable to this module
+
+      if (!hasNonNullProperty(moduleOriginalFeatureValues, blueprintFeatureName)) {
+        moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ];
+      }
+
+      const modification = Modifications.modifications[ blueprintFeatureName ];
+      const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
+      const moduleOriginalFeatureValue = modifiedFeatureValues[ blueprintFeatureName ] ?? moduleOriginalFeatureValues[ blueprintFeatureName ];
+      const blueprintModifier = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValue, blueprintFeatureBestValue);
+
+      if (blueprintModifier !== null) {
+        modifiedFeatureValues[ blueprintFeatureName ] = blueprintModifier;
+      }
+    }
+  }
+
+  return [moduleMainBlueprint, moduleOriginalFeatureValues, modifiedFeatureValues];
+}
+
+/**
+ * Applies the experimental effect, if any, on top of the feature values modified by the blueprints
+ * @param {Object} module Module data
+ * @param {string} experimentalEffect Experimental effect name
+ * @param {Object} originalFeatureValues Original feature values from applyBlueprints
+ * @param {Object} modifiedValues Modified feature values from applyBlueprints
+ * @returns {Array} [experimentalEffectKey, moduleOriginalFeatureValues, modifiedFeatureValues] the resolved effect key, or null if none applies, the updated copy of the original values, and the updated copy of the modified values
+ */
+ function applyExperimentalEffect(module, experimentalEffect, originalFeatureValues, modifiedValues) {
+  // Work on copies so we don't change the caller's objects
+  const moduleOriginalFeatureValues = { ...originalFeatureValues };
+  const modifiedFeatureValues = { ...modifiedValues };
+
+  const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
+  if (experimentalEffectKey) {
+    const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
+    for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
+      if (!hasNonNullProperty(module, experimentalEffectFeatureName)) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
+
+      if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
+        moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ];
+      }
+
+      const moduleOriginalFeatureValue = modifiedFeatureValues[ experimentalEffectFeatureName ] ?? moduleOriginalFeatureValues[ experimentalEffectFeatureName ];
+      const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
+      const experimentalEffectModifier = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValue, experimentalEffectFeatureValue);
+      if (experimentalEffectModifier !== null) {
+        modifiedFeatureValues[ experimentalEffectFeatureName ] = experimentalEffectModifier;
+      }
+    }
+  }
+
+  return [experimentalEffectKey, moduleOriginalFeatureValues, modifiedFeatureValues];
 }
 
 // ---[ get SLEF objects functions ]-------------------------
@@ -459,7 +546,7 @@ function getDefaultArmourModuleObject(ship) {
 
 /**
  * Get the (static) Cargo Hatch module object
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
+ * @returns {Object}
  */
 function getCargoHatchObject() {
   return {
@@ -471,13 +558,26 @@ function getCargoHatchObject() {
 }
 
 /**
+ * Get the (static) Planetary Approach Suite module object
+ * @returns {Object}
+ */
+function getPlanetaryApproachSuite() {
+  return {
+    Slot: 'PlanetaryApproachSuite',
+    Item: 'int_planetapproachsuite_advanced',
+    On: true,
+    Priority: 0,
+  };
+}
+
+/**
  * Get a core module object
  * @param {string} slot
  * @param {string} moduleName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
- * @param {object} shipData
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
+ * @param {Object} shipData
+ * @returns {Object}
  */
 function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, shipData) {
   const slotToGroup = {pp: 'pp', thr: 't', fsd: 'fsd', ls: 'ls', pd: 'pd', sen: 's', ft: 'ft'};
@@ -508,11 +608,11 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
 
 /**
  * Get the default core module symbol for a ship
- * @param {object} shipData
+ * @param {Object} shipData
  * @param {string} slot
  * @param {string} moduleGroup
  * @param {string} slotName
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
+ * @returns {Object}
  */
 function getDefaultCoreModuleObject(shipData, slot, moduleGroup, slotName) {
   const slotToIndex = {pp: 0, thr: 1, fsd: 2, ls: 3, pd: 4, sen: 5, ft: 6};
@@ -626,7 +726,7 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
 }
 
 /**
- * Get a optional internal module object for a certain slot
+ * Get an optional internal module object for a certain slot
  * @param {string} slot
  * @param {string} slotType
  * @param {string} slotSize
@@ -669,38 +769,9 @@ function getOptionalModuleObject(slot, slotType, slotSize, slotCount, moduleName
 function getEngineeringObject(module, blueprints, experimentalEffect) {
   if (blueprints.length === 0) return null;
 
+  const [moduleMainBlueprint, blueprintOriginalValues, blueprintModifiedValues] = applyBlueprints(module, blueprints);
 
-  console.log('---[ getEngineeringObject( '+module.name+' ) ]--------------------');
-
-  const moduleMainBlueprint = {};
-  const moduleOriginalFeatureValues = {};
-
-  const modifiedFeatureValues = {};
-  for (const blueprintString of blueprints) {
-    const [blueprintName, blueprintGrade] = getBlueprintNameAndGrade(blueprintString);
-    if (!moduleMainBlueprint.name) {
-      moduleMainBlueprint.name = lookupBlueprintKey(module.grp, blueprintName);
-      moduleMainBlueprint.grade = blueprintGrade;
-    }
-
-    const blueprintFeaturesForGrade = getBlueprintFeaturesForGrade(module.grp, blueprintName, blueprintGrade);
-    for (const blueprintFeatureName in blueprintFeaturesForGrade) {
-      if (!hasNonNullProperty(module, blueprintFeatureName)) continue; // This particular feature, while part of the blueprint, is not applicable to this module
-
-      if (!hasNonNullProperty(moduleOriginalFeatureValues, blueprintFeatureName)) {
-        moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ];
-      }
-
-      const modification = Modifications.modifications[ blueprintFeatureName ];
-      const moduleOriginalFeatureValue = modifiedFeatureValues[ blueprintFeatureName ] ?? moduleOriginalFeatureValues[ blueprintFeatureName ];
-      const blueprintFeatureBestValue = getBestBlueprintFeatureValue(blueprintFeaturesForGrade[ blueprintFeatureName ], modification.higherbetter);
-      const blueprintModifier = getModifiedFeatureValue(blueprintFeatureName, moduleOriginalFeatureValue, blueprintFeatureBestValue);
-
-      if (blueprintModifier !== null) {
-        modifiedFeatureValues[ blueprintFeatureName ] = blueprintModifier;
-      }
-    }
-  }
+  const [experimentalEffectKey, moduleOriginalFeatureValues, modifiedFeatureValues] = applyExperimentalEffect(module, experimentalEffect, blueprintOriginalValues, blueprintModifiedValues);
 
   const engineeringObject = {
     // BlueprintID: null, // TODO: should we add this property to coriolis-data?
@@ -709,45 +780,23 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     Quality: 1,
   };
 
-  const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
   if (experimentalEffectKey) {
     engineeringObject.ExperimentalEffect = experimentalEffectKey;
-
-    const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
-    for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
-      if (!hasNonNullProperty(module, experimentalEffectFeatureName)) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
-
-      if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
-        moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ];
-      }
-
-      const moduleOriginalFeatureValue = modifiedFeatureValues[ experimentalEffectFeatureName ] ?? moduleOriginalFeatureValues[ experimentalEffectFeatureName ];
-      const experimentalEffectFeatureValue = experimentalEffectFeatures[ experimentalEffectFeatureName ];
-      const experimentalEffectModifier = getModifiedFeatureValue(experimentalEffectFeatureName, moduleOriginalFeatureValue, experimentalEffectFeatureValue);
-      if (experimentalEffectModifier !== null) {
-        modifiedFeatureValues[ experimentalEffectFeatureName ] = experimentalEffectModifier;
-      }
-    }
   }
 
-  // pack into object
-  const modifiers = [];
+  // Pack modifiers into objects
+  engineeringObject.Modifiers = []; // Add modifiers last so we get the same element order as in the Journal's loadout event
   for (const featureName in modifiedFeatureValues) {
-    const modifierLabel = lookupBlueprintFeatureLabel(module.grp, featureName);
-    const modifiedValue = modifiedFeatureValues[ featureName ];
-    const modifiedOriginalValue = moduleOriginalFeatureValues[ featureName ];
-    const lessIsGood = Modifications.modifications[ featureName ].higherbetter ? 0 : 1;
-    const needsMultiplying = FEATURES_REQUIRING_MULTIPLIER.includes(featureName); // Some modules are just different :-(
+    const multiplier = FEATURES_REQUIRING_MULTIPLIER.includes(featureName) ? 100 : 1; // Some features are represented as percentage values, instead of decimal values
+    const decimalPlaces = FEATURES_REQUIRING_INTEGER_VALUE.includes(featureName) ? 0 : 6;
 
-    modifiers.push({
-      Label: modifierLabel,
-      Value: roundTo(needsMultiplying ? modifiedValue * 100 : modifiedValue, 6),
-      OriginalValue: roundTo(needsMultiplying ? modifiedOriginalValue * 100 : modifiedOriginalValue, 6),
-      LessIsGood: lessIsGood,
+    engineeringObject.Modifiers.push({
+      Label: lookupBlueprintFeatureLabel(module.grp, featureName),
+      Value: roundTo(modifiedFeatureValues[ featureName ] * multiplier, decimalPlaces),
+      OriginalValue: roundTo(moduleOriginalFeatureValues[ featureName ] * multiplier, decimalPlaces),
+      LessIsGood: Modifications.modifications[ featureName ].higherbetter ? 0 : 1,
     });
   }
-
-  engineeringObject.Modifiers = modifiers; // Add modifiers last so we get the same element order as in the Journal's loadout event
 
   return engineeringObject;
 }
@@ -758,7 +807,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
  * Get all core modules as an array
  * @param {string} ship
  * @param {string} lines
- * @param {object} shipData
+ * @param {Object} shipData
  * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]}
  */
 function getCoreModules(ship, lines, shipData) {
@@ -809,7 +858,7 @@ function getWeaponModules(lines) {
 
 /**
  * Get all the defined utility module objects
- * @param {array} lines
+ * @param {Array} lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
  */
  function getUtilityModules(lines) {
@@ -835,7 +884,7 @@ function getWeaponModules(lines) {
 /**
  * Get all the optional internal module objects
  * @param {string} ship
- * @param {array} lines
+ * @param {Array} lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
  */
 function getOptionalModules(ship,  lines) {
@@ -870,6 +919,7 @@ function getOptionalModules(ship,  lines) {
 function getStaticModules() {
   const staticModules = [];
 
+  staticModules.push(getPlanetaryApproachSuite());
   staticModules.push(getCargoHatchObject());
 
   return staticModules;
@@ -901,11 +951,11 @@ export function isSltfFormat(importString) {
 }
 
 /**
- * Import a text build from Coriolis SLTF plain-text format
+ * Transform a Coriolis SLTF plain-text format ship layout into an SLEF JSON object
  * @param  {string} importString The plain-text string in SLTF format
- * @return {object} the SLEF object wrapped in an array
+ * @return {Object} the SLEF object wrapped in an array
  */
-export function shipFromSltfFormat(importString) {
+export function getSlefFromSltfFormat(importString) {
   const lines = getPlainTextLines(importString);
   const [ship, shipName, shipData] = getShip(lines[1]);
   const modules = getAllModules(ship, lines, shipData);
