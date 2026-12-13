@@ -35,9 +35,7 @@ export default class Module {
   }
 
   _getSpecialModifierValueForResistances(name, value) {
-    const isResistance = name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres';
-
-    return isResistance ? value / 100 : value;
+    return value;
   }
 
 
