@@ -77,14 +77,13 @@ function roundTo(number, decimalPlaces) {
 }
 
 /**
- * Strip any line comment from lines in the given array of lines
- * @param {{string}[]} lines The array of lines
- * @returns {{string}[]} The array of lines with comments removed
+ * Check if a property exists on an object, and has a non-null value.
+ * @param {object} object The object to check on
+ * @param {string} property The property to check for
+ * @returns {boolean} True if the
  */
-function stripLineComments(lines) {
-  return lines.map(line =>
-    splitByUnescapedDelimiterAndTrim(line, "#")[0]
-  );
+function hasNonNullProperty(object, property) {
+  return (Object.hasOwn(object, property) && object[property] !== null);
 }
 
 // ---[ lookup functions ]-------------------------
@@ -162,6 +161,17 @@ function getPlainTextLines(lines) {
   return lines.split(/\r?\n/)
     .map(line => line.replace(/\s+/g, ' ').trim())
     .filter(line => line !== '');
+}
+
+/**
+ * Strip any line comment from lines in the given array of lines
+ * @param {{string}[]} lines The array of lines
+ * @returns {{string}[]} The array of lines with comments removed
+ */
+function stripLineComments(lines) {
+  return lines.map(line =>
+    splitByUnescapedDelimiterAndTrim(line, "#")[0]
+  );
 }
 
 /**
@@ -656,7 +666,6 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
   console.log('---[ getEngineeringObject( '+module.name+' ) ]--------------------');
 
-
   const moduleMainBlueprint = {};
   const moduleOriginalFeatureValues = {};
 
@@ -670,7 +679,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
     const blueprintFeaturesForGrade = getBlueprintFeaturesForGrade(module.grp, blueprintName, blueprintGrade);
     for (const blueprintFeatureName in blueprintFeaturesForGrade) {
-      if (!module[ blueprintFeatureName ]) continue; // This particular feature, while part of the blueprint, is not applicable to this module
+      if (!hasNonNullProperty(module, blueprintFeatureName)) continue; // This particular feature, while part of the blueprint, is not applicable to this module
 
       if (!moduleOriginalFeatureValues[ blueprintFeatureName ]) {
         moduleOriginalFeatureValues[ blueprintFeatureName ] = module[ blueprintFeatureName ];
@@ -700,7 +709,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
     const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
     for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
-      if (!module[ experimentalEffectFeatureName ]) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
+      if (!hasNonNullProperty(module, experimentalEffectFeatureName)) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
 
       if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
         moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ];
@@ -723,12 +732,12 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     const modifiedValue = modifiedFeatureValues[ featureName ];
     const modifiedOriginalValue = moduleOriginalFeatureValues[ featureName ];
     const lessIsGood = Modifications.modifications[ featureName ].higherbetter ? 0 : 1;
-    const isPercentageModification = (Modifications.modifications[ featureName ].type === 'percentage');
+    const isResistanceModification = (featureName === 'explres' || featureName === 'kinres' || featureName === 'thermres' || featureName === 'causres'); // resistances are just different
 
     modifiers.push({
       Label: modifierLabel,
-      Value: roundTo(isPercentageModification ? modifiedValue * 100 : modifiedValue, 6),
-      OriginalValue: roundTo(isPercentageModification ? modifiedOriginalValue * 100 : modifiedOriginalValue, 6),
+      Value: roundTo(isResistanceModification ? modifiedValue * 100 : modifiedValue, 6),
+      OriginalValue: roundTo(isResistanceModification ? modifiedOriginalValue * 100 : modifiedOriginalValue, 6),
       LessIsGood: lessIsGood,
     });
   }
