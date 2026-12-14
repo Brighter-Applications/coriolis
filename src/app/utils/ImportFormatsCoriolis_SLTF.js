@@ -9,6 +9,7 @@ import { Ships, Modules, Modifications } from 'coriolis-data/dist';
  * @returns {string} The unescaped string
  */
 function unescape(str, charactersToUnescape) {
+  charactersToUnescape = charactersToUnescape || '';
   let result = '';
   let escaped = false;
 
@@ -39,7 +40,7 @@ function unescape(str, charactersToUnescape) {
  * Split a string by unescape (by a backslash) delimiter
  * @param {string} str The string to split
  * @param {string} delimiter The split upon
- * @returns {{string}[]} The string split into an array strings
+ * @returns {{string}[]} The string split into an array of strings
  */
 function splitByUnescapedDelimiterAndTrim(str, delimiter) {
   let start = 0;
@@ -59,7 +60,7 @@ function splitByUnescapedDelimiterAndTrim(str, delimiter) {
   }
   result.push(str.slice(start)); // add any remaining elements
 
-  return result.map(blueprintName => blueprintName.trim());
+  return result.map(segment => segment.trim());
 }
 
 /**
@@ -83,7 +84,7 @@ function roundTo(number, decimalPlaces) {
  * @returns {boolean} True if the property exists and is not null
  */
 function hasNonNullProperty(object, property) {
-  return (Object.hasOwn(object, property) && object[property] !== null);
+  return (Object.hasOwn(object || {}, property) && object[property] !== undefined && object[property] !== null);
 }
 
 // ---[ lookup constants ]-------------------------
@@ -113,13 +114,17 @@ const FEATURES_REQUIRING_INTEGER_VALUE = [
  */
 function lookupFdShipKey(ship) {
   ship = ship.toLowerCase();
-  for (const shipKey in Ships) {
+  for (const shipKey of Object.keys(Ships)) {
     if (shipKey.toLowerCase() === ship) {
+      if (!hasNonNullProperty(Ships[ shipKey ], 'fdShipKey')) {
+        throw new Error('Could not find fdShipKey for ship "' + ship + '"');
+      }
+
       return Ships[ shipKey ].fdShipKey;
     }
   }
 
-  return null;
+  throw new Error('Could not find ship "' + ship + '"');
 }
 
 /**
@@ -128,7 +133,17 @@ function lookupFdShipKey(ship) {
  * @returns {Array|null}
  */
 function lookupOptionalInternalSlotsForShip(ship) {
-  return Ships[ship]?.slots?.internal ?? [];
+  ship = ship.toLowerCase();
+  for (const shipKey of Object.keys(Ships)) {
+    if (shipKey.toLowerCase() === ship) {
+      if (!hasNonNullProperty(Ships[ shipKey ], 'slots') || !hasNonNullProperty(Ships[ shipKey ].slots, 'internal')) {
+        throw new Error('Could not find internal slots for ship "' + ship + '"');
+      }
+      return Ships[ shipKey ].slots.internal;
+    }
+  }
+
+  throw new Error('Could not find ship "' + ship + '"');
 }
 
 /**
@@ -139,10 +154,20 @@ function lookupOptionalInternalSlotsForShip(ship) {
  */
 function lookupBlueprintKey(moduleGroup, blueprintName) {
   if (blueprintName === null) return null;
+  if (!hasNonNullProperty(Modifications.modules, moduleGroup)) return null;
+  if (!hasNonNullProperty(Modifications.modules[ moduleGroup ], 'blueprints')) return null;
 
   blueprintName = blueprintName.toLowerCase();
   for (const blueprint of Object.keys(Modifications.modules[ moduleGroup ].blueprints)) {
+    if (!hasNonNullProperty(Modifications.blueprints[ blueprint ], 'name')) {
+      throw new Error('Could not find name for blueprint "' + blueprint + '"');
+    }
+
     if (Modifications.blueprints[ blueprint ].name.toLowerCase() === blueprintName) {
+      if (!hasNonNullProperty(Modifications.blueprints[ blueprint ], 'fdname')) {
+        throw new Error('Could not find fdname for blueprint "' + blueprint + '"');
+      }
+
       return Modifications.blueprints[ blueprint ].fdname;
     }
   }
@@ -157,10 +182,20 @@ function lookupBlueprintKey(moduleGroup, blueprintName) {
  */
 function lookupBlueprintFeatureLabel(moduleGroup, blueprintFeatureName) {
   if (blueprintFeatureName === null) return null;
+  if (!hasNonNullProperty(Modifications.modules, moduleGroup)) return null;
+  if (!hasNonNullProperty(Modifications.modules[ moduleGroup ], 'modifications')) return null;
 
   blueprintFeatureName = blueprintFeatureName.toLowerCase();
   for (const moduleModification of Modifications.modules[ moduleGroup ].modifications) {
+    if (!hasNonNullProperty(moduleModification, 'feature')) {
+      throw new Error('Could not find experimental effect "' + blueprintFeatureName + '"');
+    }
+
     if (moduleModification.feature.toLowerCase() === blueprintFeatureName) {
+      if (!hasNonNullProperty(moduleModification, 'fdName')) {
+        throw new Error('Could not find fdName for blueprint feature "' + blueprintFeatureName + '"');
+      }
+
       return moduleModification.fdName;
     }
   }
@@ -175,10 +210,20 @@ function lookupBlueprintFeatureLabel(moduleGroup, blueprintFeatureName) {
  */
 function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
   if (experimentalEffectName === null) return null;
+  if (!hasNonNullProperty(Modifications.modules, moduleGroup)) return null;
+  if (!hasNonNullProperty(Modifications.modules[ moduleGroup ], 'specials')) return null;
 
   experimentalEffectName = experimentalEffectName.toLowerCase();
   for (const special of Modifications.modules[ moduleGroup ].specials) {
+    if (!hasNonNullProperty(Modifications.specials, special)) {
+      throw new Error('Could not find experimental effect "' + experimentalEffectName + '"');
+    }
+
     if (Modifications.specials[ special ].name.toLowerCase() === experimentalEffectName) {
+      if (!hasNonNullProperty(Modifications.specials[ special ], 'edname')) {
+        throw new Error('Could not find edname for experimental effect feature "' + experimentalEffectName + '"');
+      }
+
       return Modifications.specials[ special ].edname;
     }
   }
@@ -216,12 +261,12 @@ function stripLineComments(lines) {
  * @returns {{string}[]}
  */
 function getModuleLinesByType(lines, type) {
-  const blockStartRegEx = new RegExp(`\^\s*\\[\s*${type}\s*\]\s*$`, 'i');
-  const blockEndRegEx = new RegExp(`\^\s*\\[\s*[a-z]+\s*\]\s*$`, 'i');
+  const blockStartRegEx = new RegExp('\^\s*\\[\s*' + RegExp.escape(type) + '\s*\]\s*$', 'i');
+  const blockEndRegEx = new RegExp('\^\s*\\[\s*[a-z]+\s*\]\s*$', 'i');
 
   let modulesBlockStart = 0;
   let modulesBlockEnd = 0;
-  for (let i = 2; i < lines.length; i++) {
+  for (let i = 2; i < lines.length; i++) { // first two lines are SLTF signature, and ship type + ship name
     if (modulesBlockStart === 0 && blockStartRegEx.test(lines[i])) {
       modulesBlockStart = i;
     } else if (modulesBlockStart > 0) {
@@ -300,7 +345,16 @@ function getShip(line) {
   const shipType = getShipType(line);
   const shipName = getShipName(line);
 
-  for (let ship in Ships) {
+  for (let ship of Object.keys(Ships)) {
+    if (!hasNonNullProperty(Ships[ ship ], 'properties')) {
+      console.warn('Properties not defined for ship "' + ship + '"');
+      continue;
+    }
+    if (!hasNonNullProperty(Ships[ ship ].properties, 'name')) {
+      console.warn('Name property not defined for ship "' + ship + '"');
+      continue;
+    }
+
     if (Ships[ ship ].properties.name.toLowerCase() === shipType) {
       return [
         ship.toLowerCase(), // The Elite: Dangerous name for this ship model, in lower case
@@ -316,19 +370,27 @@ function getShip(line) {
 /**
  * Get the slot type
  * @param {string} line
- * @returns {string}
+ * @returns {string|null}
  */
 function getSlot(line) {
-  return line.match(/^([a-z0-9]+)\s*\|/i)[1].toLowerCase();
+  const match = line.match(/^([a-z0-9]+)\s*\|/i);
+  if (match !== null) {
+    return match[1].toLowerCase();
+  }
+  return null;
 }
 
 /**
  * Get the ukName for a module
  * @param {string} line
- * @returns {string}
+ * @returns {string|null}
  */
 function getModuleName(line) {
-  return line.match(/^[a-z0-9]+\s*\|([^<]+)/i)[1].toLowerCase().trim();
+  const match = line.match(/^[a-z0-9]+\s*\|([^<]+)/i);
+  if (match !== null) {
+    return match[1].trim().toLowerCase();
+  }
+  return null;
 }
 
 /**
@@ -379,8 +441,11 @@ function getEngineeringStrings(line) {
  * @returns {Array} the name, and the grade
  */
 function getBlueprintNameAndGrade(blueprintString) {
-  const blueprintName = blueprintString.match(/^\s*(.+)\s+G\d$/)[1].toLowerCase();
-  const blueprintGrade = Number(blueprintString.match(/^.+\s+G(\d)$/)[1]);
+  const blueprintNameMatch = blueprintString.match(/^\s*(.+)\s+G\d$/);
+  const blueprintName = blueprintNameMatch !== null ? blueprintNameMatch[1].toLowerCase() : null;
+
+  const blueprintGradeMatch = blueprintString.match(/^.+\s+G(\d)$/);
+  const blueprintGrade = blueprintGradeMatch !== null ? Number(blueprintGradeMatch[1]) : null;
 
   return [blueprintName, blueprintGrade];
 }
@@ -393,12 +458,29 @@ function getBlueprintNameAndGrade(blueprintString) {
  * @returns {Array} an array of features
  */
 function getBlueprintFeaturesForGrade(moduleGroup, blueprintName, blueprintGrade) {
+  blueprintName = blueprintName.toLowerCase();
   const blueprintsAvailableForModule = Object.keys(Modifications.modules[ moduleGroup ].blueprints);
-  for (const blueprintForModule of blueprintsAvailableForModule) {
-    const blueprint = Modifications.blueprints[blueprintForModule];
 
-    if (blueprint.name.toLowerCase() === blueprintName) {
-      return blueprint.grades[blueprintGrade].features;
+  for (const blueprintForModule of blueprintsAvailableForModule) {
+    if (!hasNonNullProperty(Modifications.blueprints, blueprintForModule)) {
+      throw new Error('Could not find modifications for blueprint "' + blueprintForModule + '"');
+    }
+    if (!hasNonNullProperty(Modifications.blueprints[ blueprintForModule ], 'name')) {
+      throw new Error('Could not find name for blueprint "' + blueprintForModule + '"');
+    }
+
+    if (Modifications.blueprints[ blueprintForModule ].name.toLowerCase() === blueprintName) {
+      if (!hasNonNullProperty(Modifications.blueprints[ blueprintForModule ], 'grades')) {
+        throw new Error('Blueprint grades not defined for blueprint "' + blueprintForModule + '"');
+      }
+      if (!hasNonNullProperty(Modifications.blueprints[ blueprintForModule ].grades, blueprintGrade)) {
+        throw new Error('Blueprint grade "' + blueprintGrade + '" not defined for blueprint "' + blueprintForModule + '"');
+      }
+      if (!hasNonNullProperty(Modifications.blueprints[ blueprintForModule ].grades[blueprintGrade], 'features')) {
+        throw new Error('No features defined for blueprint "' + blueprintForModule + '" at grade "' + blueprintGrade + '"');
+      }
+
+      return Modifications.blueprints[ blueprintForModule ].grades[blueprintGrade].features;
     }
   }
 
@@ -423,6 +505,10 @@ function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
  * @returns {number|null}
  */
 function getModifiedFeatureValue(featureName, featureCurrentValue, featureModificationValue) {
+  if (!hasNonNullProperty(Modifications.modifications, featureName)) {
+    throw new Error('Could not find modifications for feature "' + featureName + '"');
+  }
+
   const modification = Modifications.modifications[ featureName ];
   if (modification.method === 'overwrite') {
     // overwrite method modifications completely replace the original value. However, this feature is NOT represented in SLEF export
@@ -466,7 +552,11 @@ function applyBlueprints(module, blueprints) {
     }
 
     const blueprintFeaturesForGrade = getBlueprintFeaturesForGrade(module.grp, blueprintName, blueprintGrade);
-    for (const blueprintFeatureName in blueprintFeaturesForGrade) {
+    if (!blueprintFeaturesForGrade) {
+      continue;
+    }
+
+    for (const blueprintFeatureName of Object.keys(blueprintFeaturesForGrade)) {
       if (!hasNonNullProperty(module, blueprintFeatureName)) continue; // This particular feature, while part of the blueprint, is not applicable to this module
 
       if (!hasNonNullProperty(moduleOriginalFeatureValues, blueprintFeatureName)) {
@@ -503,7 +593,7 @@ function applyBlueprints(module, blueprints) {
   const experimentalEffectKey = lookupExperimentalEffectKey(module.grp, experimentalEffect);
   if (experimentalEffectKey) {
     const experimentalEffectFeatures = Modifications.modifierActions[ experimentalEffectKey ];
-    for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
+    for (const experimentalEffectFeatureName of Object.keys(experimentalEffectFeatures)) {
       if (!hasNonNullProperty(module, experimentalEffectFeatureName)) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
 
       if (!hasNonNullProperty(moduleOriginalFeatureValues, experimentalEffectFeatureName)) {
@@ -568,6 +658,7 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
  * @returns {{Slot: string, Item: string, On: boolean}}
  */
 function getDefaultArmourModuleObject(ship) {
+  ship = ship.toLowerCase();
   const modules = Modules.standard.bh;
   for (let i = 0; i < modules.length; i++) {
     if (modules[i].ship.toLowerCase() === ship && modules[i].cost === 0) {
@@ -828,7 +919,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 
   // Pack modifiers into objects
   engineeringObject.Modifiers = []; // Add modifiers last so we get the same element order as in the Journal's loadout event
-  for (const featureName in modifiedFeatureValues) {
+  for (const featureName of Object.keys(modifiedFeatureValues)) {
     const multiplier = FEATURES_REQUIRING_MULTIPLIER.includes(featureName) ? 100 : 1; // Some features are represented as percentage values, instead of decimal values
     const decimalPlaces = FEATURES_REQUIRING_INTEGER_VALUE.includes(featureName) ? 0 : 6;
 
@@ -1000,7 +1091,7 @@ function getAllModules(ship, lines, shipData) {
  * @returns {boolean} true if importString matches the signature, false otherwise
  */
 export function isSltfFormat(importString) {
-  const lines = getPlainTextLines(importString);
+  const lines = getPlainTextLines(importString || '');
 
   return (lines.length > 0 && lines[0].match(/^SLTF\/\d\.\d+/) !== null);
 }
