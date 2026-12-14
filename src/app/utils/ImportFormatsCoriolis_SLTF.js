@@ -97,7 +97,7 @@ const FEATURES_REQUIRING_MULTIPLIER = [
 ];
 
 /**
- * An array that lists each feature that needs to be represented/displayed as am integer value, rather than a float value
+ * An array that lists each feature that needs to be represented/displayed as an integer value, rather than a float value
  * @type {string[]}
  */
 const FEATURES_REQUIRING_INTEGER_VALUE = [
@@ -109,19 +109,26 @@ const FEATURES_REQUIRING_INTEGER_VALUE = [
 /**
  * Find the fdShipKey for a given ship
  * @param {string} ship
- * @returns {string}
+ * @returns {string|null}
  */
 function lookupFdShipKey(ship) {
-  return Ships[ ship ].fdShipKey;
+  ship = ship.toLowerCase();
+  for (const shipKey in Ships) {
+    if (shipKey.toLowerCase() === ship) {
+      return Ships[ shipKey ].fdShipKey;
+    }
+  }
+
+  return null;
 }
 
 /**
  * Lookup the internal slots for a given ship
  * @param {string} ship
- * @returns {Array}
+ * @returns {Array|null}
  */
 function lookupOptionalInternalSlotsForShip(ship) {
-  return Ships[ ship ].slots.internal
+  return Ships[ship]?.slots?.internal ?? [];
 }
 
 /**
@@ -164,7 +171,7 @@ function lookupBlueprintFeatureLabel(moduleGroup, blueprintFeatureName) {
  * Get the fdev key for an experimental effect
  * @param {string} moduleGroup
  * @param {string} experimentalEffectName
- * @returns {{string}|null}
+ * @returns {string|null}
  */
 function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
   if (experimentalEffectName === null) return null;
@@ -269,7 +276,7 @@ function getAngleBracketEnclosedString(str) {
 function getShipType(line) {
   const matches = line.match(/Ship \| ([^<]+)/);
   if (!matches) {
-    throw 'Unknown ship type "' + shipType + '"';
+    throw new Error('Could not find ship type in line "' + line + '"');
   }
   return matches[1].trim().toLowerCase();
 }
@@ -303,7 +310,7 @@ function getShip(line) {
     }
   }
 
-  throw 'Could not find ship of type "' + shipType + '"';
+  throw new Error('Could not find ship of type "' + shipType + '"');
 }
 
 /**
@@ -313,15 +320,6 @@ function getShip(line) {
  */
 function getSlot(line) {
   return line.match(/^([a-z0-9]+)\s*\|/i)[1].toLowerCase();
-}
-
-/**
- * Get the size of a module
- * @param {string} line
- * @return {string}
- */
-function getSlotSize(line) {
-  return line.match(/^([a-z0-9]+)\s*\|/i)[1].toLowerCase().trim();
 }
 
 /**
@@ -414,7 +412,7 @@ function getBlueprintFeaturesForGrade(moduleGroup, blueprintName, blueprintGrade
  * @returns {number}
  */
 function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
-  return blueprintFeatureValues.sort((a, b) => higherIsBetter ? b - a : a - b)[0];
+  return [...blueprintFeatureValues].sort((a, b) => higherIsBetter ? b - a : a - b)[0];
 }
 
 /**
@@ -422,7 +420,7 @@ function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
  * @param {string} featureName Feature name
  * @param {number} featureCurrentValue Map for the module original feature values
  * @param {number} featureModificationValue The target value for a feature
- * @returns {Object}
+ * @returns {number|null}
  */
 function getModifiedFeatureValue(featureName, featureCurrentValue, featureModificationValue) {
   const modification = Modifications.modifications[ featureName ];
@@ -445,7 +443,7 @@ function getModifiedFeatureValue(featureName, featureCurrentValue, featureModifi
     return featureCurrentValue + featureModificationValue;
   }
 
-  console.log('Found unknown modification method "' + modification.method + '"');
+  console.warn('Found unknown modification method "' + modification.method + '"');
   return null;
 }
 
@@ -462,7 +460,7 @@ function applyBlueprints(module, blueprints) {
 
   for (const blueprintString of blueprints) {
     const [blueprintName, blueprintGrade] = getBlueprintNameAndGrade(blueprintString);
-    if (!moduleMainBlueprint.name) { // The 'main' blueprint is simply the first blueprint TODO: check this assumption
+    if (!moduleMainBlueprint.name) { // The 'main' blueprint is simply the first blueprint we can find a name for TODO: check this assumption
       moduleMainBlueprint.name = lookupBlueprintKey(module.grp, blueprintName);
       moduleMainBlueprint.grade = blueprintGrade;
     }
@@ -508,7 +506,7 @@ function applyBlueprints(module, blueprints) {
     for (const experimentalEffectFeatureName in experimentalEffectFeatures) {
       if (!hasNonNullProperty(module, experimentalEffectFeatureName)) continue; // This particular feature, while part of the experimental effect, is not applicable to this module
 
-      if (!moduleOriginalFeatureValues[ experimentalEffectFeatureName ]) {
+      if (!hasNonNullProperty(moduleOriginalFeatureValues, experimentalEffectFeatureName)) {
         moduleOriginalFeatureValues[ experimentalEffectFeatureName ] = module[ experimentalEffectFeatureName ];
       }
 
@@ -535,13 +533,14 @@ function applyBlueprints(module, blueprints) {
  * @returns {{Slot: string, Item: string, On: boolean}}
  */
 function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect) {
-  const fdShipKey = lookupFdShipKey(ship);
+  armourName = armourName.toLowerCase();
+  const fdShipKey = lookupFdShipKey(ship).toLowerCase();
 
   const modules = Modules.standard.bh;
   for (let i = 0; i < modules.length; i++) {
     const moduleRestrictedToShip = modules[i].ship.toLowerCase();
     const modulePreEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
-    const moduleArmour = (modules[i].name + modulePreEngineered).toLowerCase()
+    const moduleArmour = (modules[i].name + modulePreEngineered).toLowerCase();
 
     if (moduleRestrictedToShip === fdShipKey && moduleArmour === armourName) {
       const module = {
@@ -571,7 +570,7 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
 function getDefaultArmourModuleObject(ship) {
   const modules = Modules.standard.bh;
   for (let i = 0; i < modules.length; i++) {
-    if (modules[i]['ship'].toLowerCase() === ship && modules[i]['cost'] === 0) {
+    if (modules[i].ship.toLowerCase() === ship && modules[i].cost === 0) {
       return {
         Slot: 'Armour',
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
@@ -580,7 +579,7 @@ function getDefaultArmourModuleObject(ship) {
       };
     }
   }
-  throw 'Could not find default armour module for ship ' + ship + '.';
+  throw new Error('Could not find default armour module for ship "' + ship + '"');
 }
 
 /**
@@ -622,7 +621,11 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, s
   const slotToGroup = {pp: 'pp', thr: 't', fsd: 'fsd', ls: 'ls', pd: 'pd', sen: 's', ft: 'ft'};
   const slotToSlotName = {pp: 'PowerPlant', thr: 'MainEngines', fsd: 'FrameShiftDrive', ls: 'LifeSupport', pd: 'PowerDistributor', sen: 'Radar', ft: 'FuelTank'};
 
-  const modules = Modules.standard[slotToGroup[slot]];
+  if (slotToGroup[slot] === undefined) {
+    throw new Error('Encountered unknown core module slot "' + slot + '"');
+  }
+
+  const modules = Modules.standard[ slotToGroup[slot] ];
   for (let i = 0; i < modules.length; i++) {
     const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
     const classRatingName = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + preEngineered).toLowerCase();
@@ -669,21 +672,21 @@ function getDefaultCoreModuleObject(shipData, slot, moduleGroup, slotName) {
     }
   }
 
-  throw 'Could not find default '+slotName+' module for ship '+ship+'.';
+  throw new Error('Could not find default "' + slotName + '" module for ship "' + shipData.properties.name + '"');
 }
 
 /**
  * Get a weapon module object for a certain slot
- * @param slot
- * @param slotSizeCount
- * @param moduleName
+ * @param {string} slotSize
+ * @param {number} slotSizeCount
+ * @param {string} moduleName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, experimentalEffect) {
+function getWeaponModuleObject(slotSize, slotSizeCount, moduleName, blueprints, experimentalEffect) {
   const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
-  const slotToSlot = {h: 'Huge', l: 'Large', m: 'Medium', s: 'Small'}
+  const slotToSlot = {h: 'Huge', l: 'Large', m: 'Medium', s: 'Small'};
 
   const moduleGroups = Modules.hardpoints;
   for (const grp of Object.keys(moduleGroups)) {
@@ -691,26 +694,21 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
     for (let i = 0; i < modules.length; i++) {
       if (modules[i].class === 0) continue; // Skip utility modules
 
+      if (mountToMount[ modules[i].mount ] === undefined) {
+        throw new Error('Could not find correct mount for mount "' + modules[i].mount + '"');
+      }
+
       const mount = modules[i].mount ? ' [' + mountToMount[ modules[i].mount ] + ']' : '';
       const preEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
       const classRatingNameMount = (modules[i].class + modules[i].rating + ' ' + modules[i].ukName + mount + preEngineered).toLowerCase();
 
       if (classRatingNameMount === moduleName) {
         const module = {
-          Slot: slotToSlot[slot] + 'Hardpoint' + slotSizeCount,
-          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
+          Slot: slotToSlot[slotSize] + 'Hardpoint' + slotSizeCount,
+          Item: modules[i].symbol.toLowerCase(), // Journal Loadout event JSON has this in lower case for some reason
           On: true,
           Priority: 0,
         };
-        if (modules[i].clip) {
-          module.AmmoInClip = modules[i].clip;
-        }
-        if (modules[i].ammo) {
-          module.AmmoInHopper = modules[i].ammo; // TODO: compensate for blueprints that modify ammo capacity
-        }
-        // module.Health = 1;
-        // module.Value = lookupModuleValue('hardpoints', grp, modules[i].symbol);
-
 
         const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
         if (engineeringObject) {
@@ -727,14 +725,13 @@ function getWeaponModuleObject(slot, slotSizeCount, moduleName, blueprints, expe
 
 /**
  * Get a utility module object for a certain slot
- * @param {string} slot
  * @param {number} slotCount
  * @param {string} moduleName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experimentalEffect) {
+function getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.hardpoints;
   for (const grp of Object.keys(moduleGroups)) {
     const modules = moduleGroups[grp];
@@ -766,7 +763,6 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
 
 /**
  * Get an optional internal module object for a certain slot
- * @param {string} slot
  * @param {string} slotType
  * @param {string} slotSize
  * @param {number} slotCount
@@ -775,7 +771,7 @@ function getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experim
  * @param {string} experimentalEffect
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
  */
-function getOptionalModuleObject(slot, slotType, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
+function getOptionalModuleObject(slotType, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.internal;
 
   for (const grp of Object.keys(moduleGroups)) {
@@ -852,7 +848,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
 /**
  * Get all core modules as an array
  * @param {string} ship
- * @param {string} lines
+ * @param {Array} lines
  * @param {Object} shipData
  * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]}
  */
@@ -866,6 +862,10 @@ function getCoreModules(ship, lines, shipData) {
     const moduleName = getModuleName(coreModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(coreModuleLines[i]);
 
+    if (slotToIndex[slot] === undefined) {
+      throw new Error('Found unknown core slot "' + slot + '"');
+    }
+
     if (slot === 'arm') {
       coreModules[ slotToIndex[slot] ] = getArmourModuleObject(ship, moduleName, blueprints, experimentalEffect);
     } else {
@@ -877,7 +877,7 @@ function getCoreModules(ship, lines, shipData) {
 
 /**
  * Get all the defined weapon module objects
- * @param lines
+ * @param {Array} lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
  */
 function getWeaponModules(lines) {
@@ -886,14 +886,13 @@ function getWeaponModules(lines) {
 
   const weaponModules = [];
   for (let i = 1; i < weaponModuleLines.length; i++) {
-    const slot = getSlot(weaponModuleLines[i]);
-    const slotSize = getSlotSize(weaponModuleLines[i]);
+    const slotSize = getSlot(weaponModuleLines[i]); // the name of a weapon slot is its size designator
     const moduleName= getModuleName(weaponModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(weaponModuleLines[i]);
 
     slotsCount[slotSize]++;
 
-    const weaponModule = getWeaponModuleObject(slot, slotsCount[slotSize], moduleName, blueprints, experimentalEffect);
+    const weaponModule = getWeaponModuleObject(slotSize, slotsCount[slotSize], moduleName, blueprints, experimentalEffect);
     if (weaponModule !== null) {
       weaponModules.push(weaponModule);
     }
@@ -913,12 +912,11 @@ function getWeaponModules(lines) {
   let slotCount = 0;
   const utilityModules = [];
   for (let i = 1; i < utilityModuleLines.length; i++) {
-    const slot = getSlot(utilityModuleLines[i]);
     const moduleName= getModuleName(utilityModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(utilityModuleLines[i]);
     slotCount++;
 
-    const utilityModule = getUtilityModuleObject(slot, slotCount, moduleName, blueprints, experimentalEffect);
+    const utilityModule = getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalEffect);
     if (utilityModule !== null) {
       utilityModules.push(utilityModule);
     }
@@ -941,19 +939,19 @@ function getOptionalModules(ship,  lines) {
   const optionalModules = [];
   for (let i = 1; i < optionalModuleLines.length; i++) {
     const slot = getSlot(optionalModuleLines[i]);
-    const slotSize = getSlotSize(optionalModuleLines[i]).slice(1);
+    const slotSize = slot.slice(1);
     const moduleName= getModuleName(optionalModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
 
     let shipSlotType, shipSlotSize = null;
     do {
-      [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(optionalInternalSlots.shift());
+      [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(optionalInternalSlots.shift() || '');
     }
     while (shipSlotSize > slotSize); // Skip any ship slots, that have not been defined in the SLTF data
 
     slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
 
-    const optionalModule = getOptionalModuleObject(slot, shipSlotType, slotSize, slotsCount[shipSlotType], moduleName, blueprints, experimentalEffect)
+    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, slotsCount[shipSlotType], moduleName, blueprints, experimentalEffect)
     if (optionalModule !== null) {
       optionalModules.push(optionalModule);
     }
@@ -1004,7 +1002,7 @@ function getAllModules(ship, lines, shipData) {
 export function isSltfFormat(importString) {
   const lines = getPlainTextLines(importString);
 
-  return (lines[0].match(/SLTF\/\d\.\d+/) !== null);
+  return (lines.length > 0 && lines[0].match(/^SLTF\/\d\.\d+/) !== null);
 }
 
 /**
@@ -1016,11 +1014,6 @@ export function getSlefFromSltfFormat(importString) {
   const lines = getPlainTextLines(importString);
   const [ship, shipName, shipData] = getShip(lines[1]);
   const modules = getAllModules(ship, lines, shipData);
-
-  let ModulesValue = 0;
-  for (module of modules) {
-    ModulesValue += module.Value ?? 0;
-  }
 
   const shipObject = {
     header: {appName: 'Coriolis', appVersion: '1.0', appURL: 'https://coriolis.io/', appCustomProperties: {importMethod: 'Auto generated from SLTF'}},
