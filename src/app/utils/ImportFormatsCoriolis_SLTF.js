@@ -248,7 +248,7 @@ function checkSltfSignature(lines) {
 
 /**
  * Converts raw text into normalized, non-empty lines. Removes a BOM at the beginning of the string, converts CRLF and CR, line endings to LF,
- * collapses consecutive whitespace, trims each line, and drops lines that become empty
+ * collapses consecutive whitespace, trims each line, drops lines that become empty, and lowercases each line
  * @param {string} importString Text to split and normalize
  * @returns {string[]} Normalized, non-empty lines
  */
@@ -256,7 +256,7 @@ function getPlainTextLines(importString) {
   return importString.replace(/^\uFEFF/, '') // drop BOM from the start of the string
     .replace(/\r\n?/g, '\n')// normalize line endings
     .split('\n')
-    .map(line => line.replace(/\s+/g, ' ').trim()) // collapse consecutive whitespace, and trim
+    .map(line => line.replace(/\s+/g, ' ').trim().toLowerCase()) // collapse consecutive whitespace, trim, and lowercase
     .filter(line => line !== ''); // drop empty lines
 }
 
@@ -318,8 +318,8 @@ function stripLineComments(lines) {
  * @returns {{string}[]}
  */
 function getModuleLinesByType(lines, type) {
-  const blockStartRegEx = new RegExp('\^\s*\\[\s*' + RegExp.escape(type) + '\s*\]\s*$', 'i');
-  const blockEndRegEx = new RegExp('\^\s*\\[\s*[a-z]+\s*\]\s*$', 'i');
+  const blockStartRegEx = new RegExp('\^\s*\\[\s*' + RegExp.escape(type) + '\s*\]\s*$');
+  const blockEndRegEx = new RegExp('\^\s*\\[\s*[a-z]+\s*\]\s*$');
 
   let modulesBlockStart = 0;
   let modulesBlockEnd = 0;
@@ -376,11 +376,11 @@ function getAngleBracketEnclosedString(str) {
  * @returns {string|null} The type of ship if found, null otherwise
  */
 function getShipType(line) {
-  const matches = line.match(/Ship \| ([^<]+)/);
+  const matches = line.match(/ship \| ([^<]+)/); // we don't take escaped < into account, but that is fine for ship types
   if (!matches) {
     throw new Error('Could not find ship type in line "' + line + '"');
   }
-  return matches[1].trim().toLowerCase();
+  return matches[1].trim();
 }
 
 /**
@@ -396,23 +396,15 @@ function getShipName(line) {
 /**
  * Get the ship type, and ship object
  * @param {{string}[]} lines
- * @returns {(string|Object)[]|null}
+ * @returns {[string, string, Object]}
  */
 function getShip(lines) {
   const shipType = getShipType(lines[1]);
   const shipName = getShipName(lines[1]);
 
-  for (let ship of Object.keys(Ships)) {
-    if (!hasNonNullProperty(Ships[ ship ], 'properties')) {
-      console.warn('Properties not defined for ship "' + ship + '"');
-      continue;
-    }
-    if (!hasNonNullProperty(Ships[ ship ].properties, 'name')) {
-      console.warn('Name property not defined for ship "' + ship + '"');
-      continue;
-    }
-
-    if (Ships[ ship ].properties.name.toLowerCase() === shipType) {
+  for (const ship of Object.keys(Ships)) {
+    const name = Ships[ ship ]?.properties?.name;
+    if (name && name.toLowerCase() === shipType) {
       return [
         ship.toLowerCase(), // The Elite: Dangerous name for this ship model, in lower case
         shipName,
@@ -677,7 +669,7 @@ function applyBlueprints(module, blueprints) {
  * @param {string} armourName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}}
  */
 function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect) {
   armourName = armourName.toLowerCase();
@@ -730,7 +722,7 @@ function getDefaultArmourModuleObject(fdShipKey) {
 
 /**
  * Get the (static) Cargo Hatch module object
- * @returns {Slot: string, Item: string, On: boolean, Priority: number}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
  */
 function getCargoHatchObject() {
   return {
@@ -743,7 +735,7 @@ function getCargoHatchObject() {
 
 /**
  * Get the (static) Planetary Approach Suite module object
- * @returns {Slot: string, Item: string, On: boolean, Priority: number}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
  */
 function getPlanetaryApproachSuite() {
   return {
@@ -761,7 +753,7 @@ function getPlanetaryApproachSuite() {
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
  * @param {Object} shipData
- * @returns {Object}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}}
  */
 function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect, shipData) {
   const slotToGroup = {pp: 'pp', thr: 't', fsd: 'fsd', ls: 'ls', pd: 'pd', sen: 's', ft: 'ft'};
@@ -828,7 +820,7 @@ function getDefaultCoreModuleObject(shipData, slot, moduleGroup, slotName) {
  * @param {string} moduleName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}|null}
  */
 function getWeaponModuleObject(slotSize, slotSizeCount, moduleName, blueprints, experimentalEffect) {
   const mountToMount = {F: 'Fixed', G: 'Gimballed', T: 'Turreted'};
@@ -875,7 +867,7 @@ function getWeaponModuleObject(slotSize, slotSizeCount, moduleName, blueprints, 
  * @param {string} moduleName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}|null}
  */
 function getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.hardpoints;
@@ -915,7 +907,7 @@ function getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalE
  * @param {string} moduleName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}|null}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}|null}
  */
 function getOptionalModuleObject(slotType, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.internal;
@@ -996,13 +988,13 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
  * @param {string} ship
  * @param {Array} lines
  * @param {Object} shipData
- * @returns {(string|{Slot: string, Item: string, On: boolean, Priority: number})[]}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
 function getCoreModules(ship, lines, shipData) {
   const slotToIndex = {arm: 0, pp: 1, thr: 2, fsd: 3, ls: 4, pd: 5, sen: 6, ft: 7};
   const coreModuleLines = getModuleLinesByType(lines, 'core');
 
-  const coreModules = new Array(8).fill(null);
+  const coreModules = new Array(slotToIndex.length).fill(null);
   for (let i = 1; i < coreModuleLines.length; i++) {
     const slot = getSlot(coreModuleLines[i]);
     const moduleName = getModuleName(coreModuleLines[i]);
@@ -1024,7 +1016,7 @@ function getCoreModules(ship, lines, shipData) {
 /**
  * Get all the defined weapon module objects
  * @param {Array} lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
 function getWeaponModules(lines) {
   const slotsCount = {h: 0, l: 0, m: 0, s: 0};
@@ -1050,7 +1042,7 @@ function getWeaponModules(lines) {
 /**
  * Get all the defined utility module objects
  * @param {Array} lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
  function getUtilityModules(lines) {
   const utilityModuleLines = getModuleLinesByType(lines, 'utility');
@@ -1075,7 +1067,7 @@ function getWeaponModules(lines) {
  * Get all the optional internal module objects
  * @param {string} ship
  * @param {Array} lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
 function getOptionalModules(ship,  lines) {
   const optionalModuleLines = getModuleLinesByType(lines, 'optional');
@@ -1129,7 +1121,7 @@ function getStaticModules() {
  * @param {string} ship
  * @param {{string}[]} lines
  * @param {Object} shipData
- * @returns {{Object}[]}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
 function getAllModules(ship, lines, shipData) {
   const modules = [];
