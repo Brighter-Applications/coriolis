@@ -1,5 +1,10 @@
 import { Ships, Modules, Modifications } from 'coriolis-data/dist';
 
+// ---[ SLTF sanity boundaries ]-------------------------
+
+const SLTF_MAX_LINES = 200;
+const SLTF_MAX_LINE_LENGTH = 250;
+
 // ---[ generic helper functions ]-------------------------
 
 /**
@@ -233,14 +238,66 @@ function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
 // ---[ SLTF line functions ]-------------------------
 
 /**
- * Split a plain-text string into an array of lines, trimming leading and trailing whitespace, collapsing multiple consecutive white into a single space, and skipping empty lines
- * @param {string} lines
- * @returns {Array}
+ * Checks whether the first line begins with an SLTF version signature
+ * @param {string[]} lines Lines to inspect
+ * @returns {boolean} True if the first line matches the signature pattern, false otherwise
  */
-function getPlainTextLines(lines) {
-  return lines.split(/\r?\n/)
-    .map(line => line.replace(/\s+/g, ' ').trim())
-    .filter(line => line !== '');
+function checkSltfSignature(lines) {
+  return (lines.length > 0 && lines[0].match(/^SLTF\/\d\.\d+$/) !== null);
+}
+
+/**
+ * Converts raw text into normalized, non-empty lines. Removes a BOM at the beginning of the string, converts CRLF and CR, line endings to LF,
+ * collapses consecutive whitespace, trims each line, and drops lines that become empty
+ * @param {string} importString Text to split and normalize
+ * @returns {string[]} Normalized, non-empty lines
+ */
+function getPlainTextLines(importString) {
+  return importString.replace(/^\uFEFF/, '') // drop BOM from the start of the string
+    .replace(/\r\n?/g, '\n')// normalize line endings
+    .split('\n')
+    .map(line => line.replace(/\s+/g, ' ').trim()) // collapse consecutive whitespace, and trim
+    .filter(line => line !== ''); // drop empty lines
+}
+
+/**
+ * Normalizes an imported SLTF string and checks its size, line count, signature, line lengths, and remaining disallowed control characters
+ * @param {string} importString The raw SLTF text to validate and normalize
+ * @returns {string[]} The normalized, non-empty lines
+ * @throws {TypeError} If importString is not a string
+ * @throws {Error} If a configured limit is exceeded, the signature is missing, or a control character is found
+ */
+function normalizeAndValidateLines(importString) {
+  const maxLength = SLTF_MAX_LINES * SLTF_MAX_LINE_LENGTH;
+
+  if (typeof importString !== 'string') {
+    throw new TypeError('SLTF input must be a string');
+  }
+
+  if (importString.length > maxLength) {
+    throw new Error('SLTF input exceeds the ' + maxLength + '-character limit');
+  }
+
+  const lines = getPlainTextLines(importString);
+  if (lines.length > SLTF_MAX_LINES) {
+    throw new Error('SLTF input exceeds the ' + SLTF_MAX_LINES + '-line limit');
+  }
+
+  if (!checkSltfSignature(lines)) {
+    throw new Error('SLTF signature not found');
+  }
+
+  for (let i = 0; i < lines.length; i++) {
+    if (lines[i].length > SLTF_MAX_LINE_LENGTH) {
+      throw new Error('SLTF line ' + (i + 1) + ' exceeds the ' + SLTF_MAX_LINE_LENGTH + '-character limit');
+    }
+
+    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(lines[i])) { // Reject control characters other than tab; tabs are treated as ordinary whitespace
+      throw new Error('SLTF line ' + (i + 1) + ' contains disallowed control character(s)');
+    }
+  }
+
+  return lines;
 }
 
 /**
@@ -338,12 +395,12 @@ function getShipName(line) {
 
 /**
  * Get the ship type, and ship object
- * @param {string} line
+ * @param {{string}[]} lines
  * @returns {(string|Object)[]|null}
  */
-function getShip(line) {
-  const shipType = getShipType(line);
-  const shipName = getShipName(line);
+function getShip(lines) {
+  const shipType = getShipType(lines[1]);
+  const shipName = getShipName(lines[1]);
 
   for (let ship of Object.keys(Ships)) {
     if (!hasNonNullProperty(Ships[ ship ], 'properties')) {
@@ -620,7 +677,7 @@ function applyBlueprints(module, blueprints) {
  * @param {string} armourName
  * @param {{string}[]} blueprints
  * @param {string} experimentalEffect
- * @returns {{Slot: string, Item: string, On: boolean}}
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
  */
 function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect) {
   armourName = armourName.toLowerCase();
@@ -628,11 +685,10 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
 
   const modules = Modules.standard.bh;
   for (let i = 0; i < modules.length; i++) {
-    const moduleRestrictedToShip = modules[i].ship.toLowerCase();
     const modulePreEngineered = modules[i].preEngineered ? ' (Pre-Engineered)' : '';
     const moduleArmour = (modules[i].name + modulePreEngineered).toLowerCase();
 
-    if (moduleRestrictedToShip === fdShipKey && moduleArmour === armourName) {
+    if (modules[i].ship.toLowerCase() === fdShipKey && moduleArmour === armourName) {
       const module = {
         Slot: 'Armour',
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event JSON has this in lower case for some reason
@@ -640,7 +696,7 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
         Priority: 0,
       };
 
-      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect)
+      const engineeringObject = getEngineeringObject(modules[i], blueprints, experimentalEffect);
       if (engineeringObject) {
         module.Engineering = engineeringObject;
       }
@@ -649,19 +705,18 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
     }
   }
 
-  return getDefaultArmourModuleObject(ship);
+  return getDefaultArmourModuleObject(fdShipKey);
 }
 
 /**
  * Get the default armour module for a ship
- * @param {string} ship
- * @returns {{Slot: string, Item: string, On: boolean}}
+ * @param {string} fdShipKey
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}}
  */
-function getDefaultArmourModuleObject(ship) {
-  ship = ship.toLowerCase();
+function getDefaultArmourModuleObject(fdShipKey) {
   const modules = Modules.standard.bh;
   for (let i = 0; i < modules.length; i++) {
-    if (modules[i].ship.toLowerCase() === ship && modules[i].cost === 0) {
+    if (modules[i].ship.toLowerCase() === fdShipKey && modules[i].cost === 0) {
       return {
         Slot: 'Armour',
         Item: modules[i].symbol.toLowerCase(), // Journal Loadout event json has this in lower case for some reason
@@ -900,7 +955,7 @@ function getOptionalModuleObject(slotType, slotSize, slotCount, moduleName, blue
  * @returns {{Object}|null}
  */
 function getEngineeringObject(module, blueprints, experimentalEffect) {
-  if (blueprints.length === 0) return null;
+  if (!Array.isArray(blueprints) || blueprints.length === 0) return null;
 
   const [moduleMainBlueprint, blueprintOriginalValues, blueprintModifiedValues] = applyBlueprints(module, blueprints);
 
@@ -953,7 +1008,7 @@ function getCoreModules(ship, lines, shipData) {
     const moduleName = getModuleName(coreModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(coreModuleLines[i]);
 
-    if (slotToIndex[slot] === undefined) {
+    if (slot === null || slotToIndex[slot] === undefined) {
       throw new Error('Found unknown core slot "' + slot + '"');
     }
 
@@ -1036,13 +1091,18 @@ function getOptionalModules(ship,  lines) {
 
     let shipSlotType, shipSlotSize = null;
     do {
-      [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(optionalInternalSlots.shift() || '');
+      const shipSlot = optionalInternalSlots.shift();
+      if (shipSlot === undefined) {
+        console.warn('No suitable internal slot remains for size "' + slotSize + '"');
+        break;
+      }
+      [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(shipSlot);
     }
     while (shipSlotSize > slotSize); // Skip any ship slots, that have not been defined in the SLTF data
 
     slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
 
-    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, slotsCount[shipSlotType], moduleName, blueprints, experimentalEffect)
+    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, slotsCount[shipSlotType], moduleName, blueprints, experimentalEffect);
     if (optionalModule !== null) {
       optionalModules.push(optionalModule);
     }
@@ -1093,7 +1153,7 @@ function getAllModules(ship, lines, shipData) {
 export function isSltfFormat(importString) {
   const lines = getPlainTextLines(importString || '');
 
-  return (lines.length > 0 && lines[0].match(/^SLTF\/\d\.\d+/) !== null);
+  return checkSltfSignature(lines);
 }
 
 /**
@@ -1102,8 +1162,8 @@ export function isSltfFormat(importString) {
  * @return {Object} the SLEF object wrapped in an array
  */
 export function getSlefFromSltfFormat(importString) {
-  const lines = getPlainTextLines(importString);
-  const [ship, shipName, shipData] = getShip(lines[1]);
+  const lines = normalizeAndValidateLines(importString);
+  const [ship, shipName, shipData] = getShip(lines);
   const modules = getAllModules(ship, lines, shipData);
 
   const shipObject = {
