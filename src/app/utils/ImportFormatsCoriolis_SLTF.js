@@ -50,7 +50,7 @@ function splitByUnescapedDelimiterAndTrim(str, delimiter) {
     if (str[i] === '\\') {
       backslashes++;
     } else {
-      if (str[i] === delimiter && backslashes % 2 === 0) { // delimiter, preceded by an odd number of consecutive backslashes
+      if (str[i] === delimiter && backslashes % 2 === 0) { // delimiter, preceded by an even number of consecutive backslashes
         result.push(str.slice(start, i));
         start = i + 1;
       }
@@ -106,10 +106,20 @@ const FEATURES_REQUIRING_INTEGER_VALUE = [
 
 // ---[ lookup functions ]-------------------------
 
+/**
+ * Find the fdShipKey for a given ship
+ * @param {string} ship
+ * @returns {string}
+ */
 function lookupFdShipKey(ship) {
   return Ships[ ship ].fdShipKey;
 }
 
+/**
+ * Lookup the internal slots for a given ship
+ * @param {string} ship
+ * @returns {Array}
+ */
 function lookupOptionalInternalSlotsForShip(ship) {
   return Ships[ ship ].slots.internal
 }
@@ -323,6 +333,11 @@ function getModuleName(line) {
   return line.match(/^[a-z0-9]+\s*\|([^<]+)/i)[1].toLowerCase().trim();
 }
 
+/**
+ * Get the type (i.e. Standard, Military, Limpet, etc.) and size for an optional internal slot
+ * @param {number|Object} shipSlot
+ * @returns {Array} Slot type, slot size
+ */
 function getShipOptionalInternalSlot(shipSlot){
   if (typeof shipSlot === 'number') { // the 'standard' ship slots
     return ['Slot', shipSlot];
@@ -332,6 +347,12 @@ function getShipOptionalInternalSlot(shipSlot){
 }
 
 // ---[ Engineering functions ]-------------------------
+
+/**
+ * Get the blueprint string(s), and the experimental effect string from a line
+ * @param {string} line
+ * @returns {Array} An array of blueprint strings, and the experimental effect string
+ */
 function getEngineeringStrings(line) {
   const str = getAngleBracketEnclosedString(line);
 
@@ -354,6 +375,11 @@ function getEngineeringStrings(line) {
   ];
 }
 
+/**
+ * Split the name + grade string for a blueprint into its name, and its grade
+ * @param {string} blueprintString
+ * @returns {Array} the name, and the grade
+ */
 function getBlueprintNameAndGrade(blueprintString) {
   const blueprintName = blueprintString.match(/^\s*(.+)\s+G\d$/)[1].toLowerCase();
   const blueprintGrade = Number(blueprintString.match(/^.+\s+G(\d)$/)[1]);
@@ -361,6 +387,13 @@ function getBlueprintNameAndGrade(blueprintString) {
   return [blueprintName, blueprintGrade];
 }
 
+/**
+ * Get the features for the given blueprint, at the given grade
+ * @param {string} moduleGroup
+ * @param {string} blueprintName
+ * @param {number} blueprintGrade
+ * @returns {Array} an array of features
+ */
 function getBlueprintFeaturesForGrade(moduleGroup, blueprintName, blueprintGrade) {
   const blueprintsAvailableForModule = Object.keys(Modifications.modules[ moduleGroup ].blueprints);
   for (const blueprintForModule of blueprintsAvailableForModule) {
@@ -374,6 +407,12 @@ function getBlueprintFeaturesForGrade(moduleGroup, blueprintName, blueprintGrade
   return null;
 }
 
+/**
+ * Get the best value for a feature
+ * @param {Array} blueprintFeatureValues
+ * @param {boolean} higherIsBetter
+ * @returns {number}
+ */
 function getBestBlueprintFeatureValue(blueprintFeatureValues, higherIsBetter) {
   return blueprintFeatureValues.sort((a, b) => higherIsBetter ? b - a : a - b)[0];
 }
@@ -546,7 +585,7 @@ function getDefaultArmourModuleObject(ship) {
 
 /**
  * Get the (static) Cargo Hatch module object
- * @returns {Object}
+ * @returns {Slot: string, Item: string, On: boolean, Priority: number}
  */
 function getCargoHatchObject() {
   return {
@@ -559,7 +598,7 @@ function getCargoHatchObject() {
 
 /**
  * Get the (static) Planetary Approach Suite module object
- * @returns {Object}
+ * @returns {Slot: string, Item: string, On: boolean, Priority: number}
  */
 function getPlanetaryApproachSuite() {
   return {
@@ -766,6 +805,13 @@ function getOptionalModuleObject(slot, slotType, slotSize, slotCount, moduleName
   return null;
 }
 
+/**
+ * Get the engineering information object for a given module, if any
+ * @param module
+ * @param blueprints
+ * @param experimentalEffect
+ * @returns {{Object}|null}
+ */
 function getEngineeringObject(module, blueprints, experimentalEffect) {
   if (blueprints.length === 0) return null;
 
@@ -916,6 +962,10 @@ function getOptionalModules(ship,  lines) {
   return optionalModules;
 }
 
+/**
+ * Get all the static module objects
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number}[]}
+ */
 function getStaticModules() {
   const staticModules = [];
 
@@ -925,6 +975,13 @@ function getStaticModules() {
   return staticModules;
 }
 
+/**
+ * Get all the modules for the given ship, defined by the given lines, based on the given shipData
+ * @param {string} ship
+ * @param {{string}[]} lines
+ * @param {Object} shipData
+ * @returns {{Object}[]}
+ */
 function getAllModules(ship, lines, shipData) {
   const modules = [];
 
