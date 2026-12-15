@@ -781,9 +781,14 @@ function getDefaultArmourModuleObject(ship) {
 function getDefaultCoreModuleObject(ship, slot, defaultClassRating, moduleGroup) {
   const slotToSlotName = {pp: 'PowerPlant', thr: 'MainEngines', fsd: 'FrameShiftDrive', ls: 'LifeSupport', pd: 'PowerDistributor', sen: 'Radar', ft: 'FuelTank'};
 
+  for (const module of Modules.standard[ moduleGroup ]) { // Some default modules are identified by their id, rather than their class & rating
+    if (module.id === defaultClassRating) {
+      return getModuleObject(slotToSlotName[ slot ], module);
+    }
+  }
+
   for (const module of Modules.standard[ moduleGroup ]) {
-    const classRating = module.class + module.rating;
-    if (classRating === defaultClassRating) {
+    if (module.class + module.rating === defaultClassRating) {
       return getModuleObject(slotToSlotName[ slot ], module);
     }
   }
