@@ -206,9 +206,9 @@ export default class ModalExport extends TranslatedComponent {
     }
 
     const copyButton = (
-      <div class="export-copy-wrapper">
-        <div class="export-copy-outer" onMouseEnter={termtip.bind(null, 'TT_COPY_TO_CLIPBOARD')} onMouseLeave={tooltip.bind(null, null)}>
-          <div class="export-copy-inner">
+      <div className="export-copy-wrapper">
+        <div className="export-copy-outer" onMouseEnter={termtip.bind(null, 'TT_COPY_TO_CLIPBOARD')} onMouseLeave={tooltip.bind(null, null)}>
+          <div className="export-copy-inner">
             <button onClick={this._copyToClipboard}>⎘</button>
           </div>
         </div>
