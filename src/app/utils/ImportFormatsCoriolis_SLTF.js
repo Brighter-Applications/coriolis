@@ -246,7 +246,7 @@ function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
  * @returns {boolean} True if the first line matches the signature pattern, false otherwise
  */
 function checkSltfSignature(lines) {
-  return (lines.length > 0 && lines[0].match(/^SLTF\/\d{1, 2}\.\d{1, 3}\s*$/i) !== null);
+  return (lines.length > 0 && lines[0].match(/^SLTF\/\d{1,2}\.\d{1,3}$/i) !== null);
 }
 
 /**
@@ -259,7 +259,7 @@ function getPlainTextLines(importString) {
   return importString.replace(/^\uFEFF/, '') // drop BOM from the start of the string
     .replace(/\r\n?/g, '\n')// normalize line endings
     .split('\n')
-    .map(line => line.trim().replace(/\s+/g, ' '))
+    .map(line => line.replace(/\s+/g, ' ').trim())
     .filter(line => line !== ''); // drop whitespace only or empty lines
 }
 
@@ -453,7 +453,7 @@ function getModuleName(line) {
 /**
  * Get the type (i.e. Standard, Military, Limpet, etc.) and size for an optional internal slot
  * @param {number|Object} shipSlot The ship slot
- * @returns {[string, number]} An array with slot type and slot size
+ * @returns {[string, number]} An array with slot type (i.e. standard vs restricted slots such Military or Limpet) and slot size
  */
 function getShipOptionalInternalSlot(shipSlot){
   if (shipSlot === undefined || shipSlot === null) {
@@ -920,7 +920,7 @@ function getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalE
 /**
  * Get an optional internal module object for a certain slot
  * @param {string} slotType
- * @param {string} slotSize
+ * @param {number} slotSize
  * @param {number} slotCount
  * @param {string} moduleName
  * @param {string[]} blueprints The array of (lowercase) blueprint strings
@@ -929,6 +929,16 @@ function getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalE
  */
 function getOptionalModuleObject(slotType, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.internal;
+
+
+
+  // TODO: if shipSlotSize < slotSize, we should reject the module, and emit a warning.
+  if (moduleName.includes('bi-weave shield generator')) {
+    console.log(shipSlotSize, slotSize, (shipSlotSize < slotSize ? 'reject?' : 'ok'));
+  }
+
+
+
 
   for (const grp of Object.keys(moduleGroups)) {
     const modules = moduleGroups[grp];
@@ -1073,11 +1083,11 @@ function getUtilityModules(lines) {
   for (let i = 1; i < utilityModuleLines.length; i++) { // skip section header
     const moduleName= getModuleName(utilityModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(utilityModuleLines[i]);
-    slotCount++;
 
-    const utilityModule = getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalEffect);
+    const utilityModule = getUtilityModuleObject(slotCount + 1, moduleName, blueprints, experimentalEffect);
     if (utilityModule !== null) {
       utilityModules.push(utilityModule);
+      slotCount++;
     }
   }
 
@@ -1105,11 +1115,9 @@ function getOptionalModules(ship,  lines) {
     }
 
     const slotSize = Number(slot.slice(1));
-    const moduleName= getModuleName(optionalModuleLines[i]);
-    const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
 
     let shipSlotType, shipSlotSize = null;
-    do {
+    do { // TODO: we need to duplicate this check to both Utility slots and Hardpoint slots
       const shipSlot = optionalInternalSlots.shift();
       if (shipSlot === undefined) {
         console.warn('No suitable internal slot remains for size "' + slotSize + '"');
@@ -1117,13 +1125,14 @@ function getOptionalModules(ship,  lines) {
       }
       [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(shipSlot);
     }
-    while (shipSlotSize > slotSize); // Skip any ship slots, that have not been defined in the SLTF data
+    while (shipSlotSize > slotSize); // Skip any ship slots that may have been skipped over in the SLTF data
 
-    slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
-
-    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, slotsCount[shipSlotType], moduleName, blueprints, experimentalEffect);
+    const moduleName= getModuleName(optionalModuleLines[i]);
+    const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
+    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, (slotsCount[shipSlotType] || 0) + 1, moduleName, blueprints, experimentalEffect);
     if (optionalModule !== null) {
       optionalModules.push(optionalModule);
+      slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
     }
   }
 
