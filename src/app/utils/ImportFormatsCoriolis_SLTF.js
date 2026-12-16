@@ -132,17 +132,30 @@ function lookupFdShipKey(ship) {
 }
 
 /**
- * Lookup the internal slots for a given ship
+ * Lookup the slots of a given type for a given ship
  * @param {string} ship The (lowercase) ship
+ * @param {string} type The module type (i.e. 'core', etc.)
  * @returns {Array}
  */
-function lookupOptionalInternalSlotsForShip(ship) {
+function lookupSlotsForShip(ship, type) {
+  const typeToType = {core: 'standard', hardpoints: 'hardpoints', utility: 'hardpoints', optional: 'internal'};
+  const typeToName = {core: 'Core', hardpoints: 'Hardpoint', utility: 'Utility', optional: 'Optional Internal'};
+
   for (const shipKey of Object.keys(Ships)) {
     if (shipKey.toLowerCase() === ship) {
-      if (!Ships[ shipKey ]?.slots?.internal) {
-        throw new Error('Could not find internal slots for ship "' + ship + '"');
+      if (!Ships[ shipKey ]?.slots?.[ typeToType[type] ]) {
+        throw new Error('Could not find ' + typeToName[type] + ' slots for ship "' + ship + '"');
       }
-      return Ships[ shipKey ].slots.internal;
+
+      if (type === 'hardpoints') {
+        return Ships[ shipKey ].slots[ typeToType[type] ].filter(element => (typeof element === 'number' ? element : element.class) > 0);
+      }
+
+      if (type === 'utility') {
+        return Ships[ shipKey ].slots[ typeToType[type] ].filter(element => (typeof element === 'number' ? element : element.class) === 0);
+      }
+
+      return Ships[ shipKey ].slots[ typeToType[type] ];
     }
   }
 
@@ -451,25 +464,60 @@ function getModuleName(line) {
 }
 
 /**
- * Get the type (i.e. Standard, Military, Limpet, etc.) and size for an optional internal slot
- * @param {number|Object} shipSlot The ship slot
- * @returns {[string, number]} An array with slot type (i.e. standard vs restricted slots such Military or Limpet) and slot size
+ * Get the size of a module from the (full, lowercase) module name
+ * @param {string} line The (lowercase) line
+ * @return {number|null}
  */
-function getShipOptionalInternalSlot(shipSlot){
+function getModuleSize(line) {
+  const match = line.match(/^[a-z0-9]+\s*\|\s*(\d+)[a-z]\s*/);
+  if (match !== null) {
+    return Number(match[1]);
+  }
+  return null;
+}
+
+/**
+ * Get the type (i.e. Standard, Military, Limpet, etc.) for a ship slot
+ * @param {number|Object} shipSlot The ship slot from coriolis-data
+ * @returns {string} The ship slot type (i.e. standard vs restricted slots such Military or Limpet)
+ */
+function getShipSlotType(shipSlot){
   if (shipSlot === undefined || shipSlot === null) {
     throw new Error('Found unexpected ship slot data type');
   }
 
   if (typeof shipSlot === 'number') { // the 'standard' ship slots
-    return ['Slot', shipSlot];
+    return 'Slot';
   }
 
   if (!shipSlot.name || !shipSlot.class) {
     console.warn('Found unexpected optional internal ship slot definition');
-    return ['', Infinity];
+    return '';
   }
 
-  return [shipSlot.name, shipSlot.class];
+  return shipSlot.name;
+}
+
+/**
+ * Get the size for a ship slot
+ * @param {number|Object} shipSlot The ship slot from coriolis-data
+ * @returns {number} The ship slot size
+ */
+function getShipSlotSize(shipSlot){
+  if (shipSlot === undefined || shipSlot === null) {
+    throw new Error('Found unexpected ship slot data type');
+  }
+
+  if (typeof shipSlot === 'number') { // the 'standard' ship slots
+    return shipSlot;
+  }
+
+  if (!shipSlot.name || !shipSlot.class) {
+    console.warn('Found unexpected optional internal ship slot definition');
+    return Infinity;
+  }
+
+  return shipSlot.class;
 }
 
 // ---[ Engineering functions ]-------------------------
@@ -713,8 +761,9 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
     engineeringObject.ExperimentalEffect = experimentalEffectKey;
   }
 
-  // Pack modifiers into objects
-  engineeringObject.Modifiers = []; // Add modifiers last so we get the same element order as in the Journal's loadout event
+  engineeringObject.Modifiers = []; // Add modifiers last, so we get the same element order as in the Journal's loadout event
+
+  // Pack modifiers into array of objects
   for (const featureName of Object.keys(modifiedFeatureValues)) {
     const multiplier = FEATURES_REQUIRING_MULTIPLIER.includes(featureName) ? 100 : 1; // Some features are represented as percentage values, instead of decimal values
     const decimalPlaces = FEATURES_REQUIRING_INTEGER_VALUE.includes(featureName) ? 0 : 6;
@@ -930,23 +979,21 @@ function getUtilityModuleObject(slotCount, moduleName, blueprints, experimentalE
 function getOptionalModuleObject(slotType, slotSize, slotCount, moduleName, blueprints, experimentalEffect) {
   const moduleGroups = Modules.internal;
 
-
-
-  // TODO: if shipSlotSize < slotSize, we should reject the module, and emit a warning.
-  if (moduleName.includes('bi-weave shield generator')) {
-    console.log(shipSlotSize, slotSize, (shipSlotSize < slotSize ? 'reject?' : 'ok'));
-  }
-
-
-
-
   for (const grp of Object.keys(moduleGroups)) {
     const modules = moduleGroups[grp];
     for (const module of modules) {
       const preEngineered = module.preEngineered ? ' (Pre-Engineered)' : '';
       const classRatingName = (module.class + module.rating + ' ' + module.ukName + preEngineered).toLowerCase();
       if (classRatingName === moduleName) {
+
+
+
+
         const slotName = slotType + String(slotCount).padStart(2, '0') + (slotType === 'Slot' ? '_Size' + slotSize : '');
+
+
+
+
         return getModuleObject(slotName, module, blueprints, experimentalEffect);
       }
     }
@@ -1017,28 +1064,38 @@ function getDefaultCoreModules(ship, shipData) {
  */
 function getCoreModules(ship, lines, shipData) {
   const slotToIndex = {arm: 0, pp: 1, thr: 2, fsd: 3, ls: 4, pd: 5, sen: 6, ft: 7};
+  const shipCoreSlots = structuredClone(lookupSlotsForShip(ship, 'core'));
   const coreModules = getDefaultCoreModules(ship, shipData);
 
   const coreModuleLines = getModuleLinesByType(lines, 'core');
   for (let i = 1; i < coreModuleLines.length; i++) { // skip section header
     const slot = getSlot(coreModuleLines[i]);
-    const moduleName = getModuleName(coreModuleLines[i]);
-    const [blueprints, experimentalEffect] = getEngineeringStrings(coreModuleLines[i]);
 
-    if (!slot || slotToIndex[slot] === undefined) {
+    if (!Object.hasOwn(slotToIndex, slot)) {
       throw new Error('Found unknown core slot "' + slot + '"');
     }
 
+    const moduleName = getModuleName(coreModuleLines[i]);
+    const [blueprints, experimentalEffect] = getEngineeringStrings(coreModuleLines[i]);
     if (slot === 'arm') {
       const armourModuleObject = getArmourModuleObject(ship, moduleName, blueprints, experimentalEffect);
       if (armourModuleObject !== null) {
         coreModules[ slotToIndex[slot] ] = armourModuleObject;
       }
-    } else {
-      const coreModuleObject = getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect);
-      if (coreModuleObject !== null) {
-        coreModules[ slotToIndex[slot] ] = coreModuleObject;
-      }
+      continue;
+    }
+
+    const shipSlotSize = shipCoreSlots[ slotToIndex[slot] - 1]; // The armour slot is not present in coriolis-data, hence the -1
+    const moduleSize = getModuleSize(coreModuleLines[i]);
+
+    if (moduleSize > shipSlotSize) {
+      console.warn('Core module "' + moduleName + '" too large for the available slot');
+      continue;
+    }
+
+    const coreModuleObject = getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect);
+    if (coreModuleObject !== null) {
+      coreModules[ slotToIndex[slot] ] = coreModuleObject;
     }
   }
 
@@ -1047,23 +1104,56 @@ function getCoreModules(ship, lines, shipData) {
 
 /**
  * Get all the defined weapon module objects
+ * @param {string} ship The (lowercase) ship
  * @param {Array} lines The (lowercase) lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
-function getWeaponModules(lines) {
+function getWeaponModules(ship, lines) {
   const slotsCount = {h: 0, l: 0, m: 0, s: 0};
+  const slotToSlotSize = {h: 4, l: 3, m: 2, s: 1};
   const weaponModuleLines = getModuleLinesByType(lines, 'hardpoints');
+  const shipWeaponSlots = structuredClone(lookupSlotsForShip(ship, 'hardpoints'));
 
   const weaponModules = [];
   for (let i = 1; i < weaponModuleLines.length; i++) { // skip section header
-    const slotSize = getSlot(weaponModuleLines[i]); // the name of a weapon slot is its size designator
-    const moduleName= getModuleName(weaponModuleLines[i]);
-    const [blueprints, experimentalEffect] = getEngineeringStrings(weaponModuleLines[i]);
+    const slot = getSlot(weaponModuleLines[i]);
+    const slotSize = slotToSlotSize[slot];
 
-    const weaponModule = getWeaponModuleObject(slotSize, (slotsCount[slotSize] + 1), moduleName, blueprints, experimentalEffect);
+    if (slotSize === undefined) {
+      console.warn('Unknown hardpoint slot size "' + slot + '"');
+      continue;
+    }
+
+    const moduleName = getModuleName(weaponModuleLines[i]);
+    const moduleSize = getModuleSize(weaponModuleLines[i]);
+
+    let shipSlot, shipSlotSize;
+    do {
+      shipSlot = shipWeaponSlots.shift();
+      if (shipSlot === undefined) {
+        console.warn('No suitable hardpoint slot remains for size "' + slotSize + '"');
+        return weaponModules; // return whatever we build up to this point
+      }
+
+      shipSlotSize = getShipSlotSize(shipSlot);
+    } while (shipSlotSize > slotSize); // skip larger ship slots that have been skipped over in the SLTF data
+
+    if (shipSlotSize < slotSize) {
+      shipWeaponSlots.unshift(shipSlot); // keep this smaller ship slot available for the next iteration of this loop
+      console.warn('No hardpoint slot matches imported slot size "' + slotSize + '"');
+      continue;
+    }
+
+    if (moduleSize > slotSize) { // Note: at this point, shipSlotSize === slotSize
+      console.warn('Hardpoint module "' + moduleName + '" too large for the available slot');
+      continue;
+    }
+
+    const [blueprints, experimentalEffect] = getEngineeringStrings(weaponModuleLines[i]);
+    const weaponModule = getWeaponModuleObject(slot, slotsCount[slot] + 1, moduleName, blueprints, experimentalEffect);
     if (weaponModule !== null) {
       weaponModules.push(weaponModule);
-      slotsCount[slotSize]++;
+      slotsCount[slot]++;
     }
   }
 
@@ -1072,18 +1162,33 @@ function getWeaponModules(lines) {
 
 /**
  * Get all the defined utility module objects
+ * @param {string} ship The (lowercase) ship
  * @param {Array} lines The (lowercase) lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
-function getUtilityModules(lines) {
+function getUtilityModules(ship, lines) {
   const utilityModuleLines = getModuleLinesByType(lines, 'utility');
+  const shipUtilitySlots = structuredClone(lookupSlotsForShip(ship, 'utility'));
 
   let slotCount = 0;
   const utilityModules = [];
   for (let i = 1; i < utilityModuleLines.length; i++) { // skip section header
-    const moduleName= getModuleName(utilityModuleLines[i]);
-    const [blueprints, experimentalEffect] = getEngineeringStrings(utilityModuleLines[i]);
+    const moduleName = getModuleName(utilityModuleLines[i]);
 
+    const shipSlot = shipUtilitySlots.shift();
+    if (shipSlot === undefined) {
+      console.warn('There are not enough utility slots to accommodate module "' + moduleName + '"');
+      return utilityModules; // return whatever we build up to this point
+    }
+
+    const shipSlotSize = getShipSlotSize(shipSlot);
+    const moduleSize = getModuleSize(utilityModuleLines[i]);
+    if (moduleSize > shipSlotSize) {
+      console.warn('Utility module "' + moduleName + '" too large for the available slot');
+      continue;
+    }
+
+    const [blueprints, experimentalEffect] = getEngineeringStrings(utilityModuleLines[i]);
     const utilityModule = getUtilityModuleObject(slotCount + 1, moduleName, blueprints, experimentalEffect);
     if (utilityModule !== null) {
       utilityModules.push(utilityModule);
@@ -1100,34 +1205,52 @@ function getUtilityModules(lines) {
  * @param {string[]} lines The (lowercase) lines
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
-function getOptionalModules(ship,  lines) {
+function getOptionalModules(ship, lines) {
   const optionalModuleLines = getModuleLinesByType(lines, 'optional');
-  const optionalInternalSlots = structuredClone(lookupOptionalInternalSlotsForShip(ship));
+  const shipOptionalInternalSlots = structuredClone(lookupSlotsForShip(ship, 'optional'));
 
   const slotsCount = {};
   const optionalModules = [];
+
   for (let i = 1; i < optionalModuleLines.length; i++) { // skip section header
     const slot = getSlot(optionalModuleLines[i]);
 
-    if (slot === null) {
-      console.warn('Could not find slot for optional module');
+    if (typeof slot !== 'string' || slot.length < 2) {
+      console.warn('Could not find a valid slot for optional module');
       continue;
     }
 
     const slotSize = Number(slot.slice(1));
+    if (!Number.isFinite(slotSize)) {
+      console.warn('Could not find a valid slot size for optional module');
+      continue;
+    }
 
-    let shipSlotType, shipSlotSize = null;
-    do { // TODO: we need to duplicate this check to both Utility slots and Hardpoint slots
-      const shipSlot = optionalInternalSlots.shift();
+    let shipSlot, shipSlotType, shipSlotSize;
+    do {
+      shipSlot = shipOptionalInternalSlots.shift();
       if (shipSlot === undefined) {
         console.warn('No suitable internal slot remains for size "' + slotSize + '"');
         return optionalModules; // return whatever we build up to this point
       }
-      [shipSlotType, shipSlotSize] = getShipOptionalInternalSlot(shipSlot);
-    }
-    while (shipSlotSize > slotSize); // Skip any ship slots that may have been skipped over in the SLTF data
 
-    const moduleName= getModuleName(optionalModuleLines[i]);
+      shipSlotType = getShipSlotType(shipSlot);
+      shipSlotSize = getShipSlotSize(shipSlot);
+    } while (shipSlotSize > slotSize); // skip larger ship slots that have been skipped over in the SLTF data
+
+    if (shipSlotSize < slotSize) {
+      shipOptionalInternalSlots.unshift(shipSlot); // keep this smaller ship slot available for the next iteration of this loop
+      console.warn('No internal slot matches imported slot size "' + slotSize + '"');
+      continue;
+    }
+
+    const moduleName = getModuleName(optionalModuleLines[i]);
+    const moduleSize = getModuleSize(optionalModuleLines[i]);
+    if (moduleSize > slotSize) { // Note: at this point, shipSlotSize === slotSize
+      console.warn('Optional Internal module "' + moduleName + '" too large for the available slot');
+      continue;
+    }
+
     const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
     const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, (slotsCount[shipSlotType] || 0) + 1, moduleName, blueprints, experimentalEffect);
     if (optionalModule !== null) {
@@ -1155,17 +1278,19 @@ function getStaticModules() {
 /**
  * Get all the modules for the given ship, defined by the given lines, based on the given shipData
  * @param {string} ship The (lowercase) ship
- * @param {string[]} lines The (lowercase) lines
+ * @param {string[]} lines The lines
  * @param {Object} shipData The ship data object from coriolis-data
  * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
  */
 function getAllModules(ship, lines, shipData) {
   const modules = [];
 
-  modules.push(... getWeaponModules(lines));
-  modules.push(... getUtilityModules(lines));
+  lines = lines.map(line => line.toLowerCase()); // Make sure all lines are in lowercase
+
   modules.push(... getCoreModules(ship, lines, shipData));
   modules.push(... getOptionalModules(ship, lines));
+  modules.push(... getWeaponModules(ship, lines));
+  modules.push(... getUtilityModules(ship, lines));
   modules.push(... getStaticModules());
 
   return modules;
@@ -1194,7 +1319,7 @@ export function isSltfFormat(importString) {
 export function getSlefFromSltfFormat(importString) {
   const lines = normalizeAndValidateLines(importString);
   const [ship, shipName, shipData] = getShip(lines);
-  const modules = getAllModules(ship, lines.map(line => line.toLowerCase()), shipData); // pass lowercased lines
+  const modules = getAllModules(ship, lines, shipData); // pass lowercased lines
 
   const shipObject = {
     header: {appName: 'Coriolis', appVersion: '1.0', appURL: 'https://coriolis.io/', appCustomProperties: {importMethod: 'Auto generated from SLTF'}},
