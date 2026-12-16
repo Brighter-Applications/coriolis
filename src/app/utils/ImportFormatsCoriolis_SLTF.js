@@ -44,8 +44,8 @@ function unescape(str, charactersToUnescape) {
 /**
  * Split a string by unescape (by a backslash) delimiter
  * @param {string} str The string to split
- * @param {string} delimiter The (single) character to split upon. Note the backslash is NOT a valid delimiter for this function.
- * @returns {string[]} The string split into an array of strings
+ * @param {string} delimiter The (single) character to split upon. Note the backslash is NOT a valid delimiter for this function
+ * @returns {string[]} The string split into an array of strings, with the delimiter unescaped in the result strings
  */
 function splitByUnescapedDelimiterAndTrim(str, delimiter) {
   let start = 0;
@@ -65,7 +65,7 @@ function splitByUnescapedDelimiterAndTrim(str, delimiter) {
   }
   result.push(str.slice(start)); // add any remaining elements
 
-  return result.map(segment => segment.trim());
+  return result.map(segment => unescape(segment.trim(), delimiter));
 }
 
 /**
