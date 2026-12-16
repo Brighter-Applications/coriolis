@@ -246,7 +246,7 @@ function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
  * @returns {boolean} True if the first line matches the signature pattern, false otherwise
  */
 function checkSltfSignature(lines) {
-  return (lines.length > 0 && lines[0].match(/^SLTF\/\d\.\d+\s*$/i) !== null);
+  return (lines.length > 0 && lines[0].match(/^SLTF\/\d{1, 2}\.\d{1, 3}\s*$/i) !== null);
 }
 
 /**
@@ -393,7 +393,7 @@ function getShipType(line) {
  * @returns {string} The name of the ship, or an empty string otherwise
  */
 function getShipName(line) {
-  if (line.substring(0, 6) !== 'ship |') return '';
+  if (line.substring(0, 6).toLowerCase() !== 'ship |') return '';
 
   return unescape(getAngleBracketEnclosedString(line), '<>');
 }
@@ -466,7 +466,7 @@ function getShipOptionalInternalSlot(shipSlot){
 
   if (!shipSlot.name || !shipSlot.class) {
     console.warn('Found unexpected optional internal ship slot definition');
-    return ['', 9999];
+    return ['', Infinity];
   }
 
   return [shipSlot.name, shipSlot.class];
@@ -507,7 +507,7 @@ function getEngineeringStrings(line) {
  * @returns {[string|null, number|null]} The (lowercase) name, and the grade
  */
 function getBlueprintNameAndGrade(blueprintString) {
-  const matches =  (blueprintString || '').match(/^\s*(.+?)\s+G(\d+)\s*$/);
+  const matches =  (blueprintString || '').match(/^\s*(.+?)\s+G([1-5])\s*$/);
   if (!matches) {
     return [null, null];
   }
@@ -655,7 +655,7 @@ function applyBlueprints(module, blueprints) {
  * @param {string} experimentalEffect The (lowercase) experimental effect
  * @param {Object} originalFeatureValues Original feature values from applyBlueprints
  * @param {Object} modifiedValues Modified feature values from applyBlueprints
- * @returns {[string|null, {[key: string]: number }, {[key: string]: number }]} the experimental effect key, or null if none applies, the updated copy of the original values, and the updated copy of the modified values
+ * @returns {[string|null, {[key: string]: number}, {[key: string]: number}]} the experimental effect key, or null if none applies, the updated copy of the original values, and the updated copy of the modified values
  */
 function applyExperimentalEffect(module, experimentalEffect, originalFeatureValues, modifiedValues) {
   // Work on copies so we don't change the caller's objects
@@ -691,7 +691,7 @@ function applyExperimentalEffect(module, experimentalEffect, originalFeatureValu
  * @param {Object} module
  * @param {string[]} blueprints The array of (lowercase) blueprint strings
  * @param {string} experimentalEffect The (lowercase) experimental effect
- * @returns {{Object}|null}
+ * @returns {Object|null}
  */
 function getEngineeringObject(module, blueprints, experimentalEffect) {
   if (!Array.isArray(blueprints) || blueprints.length === 0) return null; // and experimental effects can only be applied to modules previously modified by a blueprint
@@ -774,7 +774,7 @@ function getDefaultArmourModuleObject(ship) {
  * Get the default core module symbol for a ship
  * @param {string} ship The (lowercase) ship
  * @param {string} slot
- * @param {number} defaultClassRating
+ * @param {string} defaultClassRating
  * @param {string} moduleGroup
  * @returns {Object}
  */
@@ -816,6 +816,7 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
     }
   }
 
+  console.log('Could not find Armour module "' + armourName + '" for the given ship');
   return null;
 }
 
@@ -831,6 +832,11 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect) {
   const slotToGroup = {pp: 'pp', thr: 't', fsd: 'fsd', ls: 'ls', pd: 'pd', sen: 's', ft: 'ft'};
   const slotToSlotName = {pp: 'PowerPlant', thr: 'MainEngines', fsd: 'FrameShiftDrive', ls: 'LifeSupport', pd: 'PowerDistributor', sen: 'Radar', ft: 'FuelTank'};
 
+  if (!Object.keys(slotToGroup).includes(slot)) {
+    console.log('Found unknown core module slot "' + slot + '"');
+    return null;
+  }
+
   for (const module of Modules.standard[ slotToGroup[slot] ]) {
     const preEngineered = module.preEngineered ? ' (Pre-Engineered)' : '';
     const classRatingName = (module.class + module.rating + ' ' + module.ukName + preEngineered).toLowerCase();
@@ -838,6 +844,8 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect) {
       return getModuleObject(slotToSlotName[slot], module, blueprints, experimentalEffect);
     }
   }
+
+  console.log('Could not find ' + slotToSlotName[slot] + ' module "' + moduleName + '"');
   return null;
 }
 
@@ -981,7 +989,9 @@ function getDefaultCoreModules(ship, shipData) {
       defaultCoreModules.push( getDefaultArmourModuleObject(ship) );
     } else {
       const defaultClassRating = shipData.defaults?.standard?.[ slotToIndex[slot] ] ?? null;
-      defaultCoreModules.push( getDefaultCoreModuleObject(ship, slot, defaultClassRating, slotToGroup[slot]) );
+      if (defaultClassRating !== null) {
+        defaultCoreModules.push( getDefaultCoreModuleObject(ship, slot, defaultClassRating, slotToGroup[slot]) );
+      }
     }
   }
 
@@ -1094,7 +1104,7 @@ function getOptionalModules(ship,  lines) {
       continue;
     }
 
-    const slotSize = slot.slice(1);
+    const slotSize = Number(slot.slice(1));
     const moduleName= getModuleName(optionalModuleLines[i]);
     const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
 
@@ -1162,7 +1172,7 @@ function getAllModules(ship, lines, shipData) {
 export function isSltfFormat(importString) {
   if (typeof importString !== 'string') return false;
 
-  const lines = getPlainTextLines(importString);
+  const lines = getPlainTextLines(importString.substring(0, 100)); // guard against call getPlainTextLines() with an arbitrary large payload
 
   return checkSltfSignature(lines);
 }
@@ -1170,7 +1180,7 @@ export function isSltfFormat(importString) {
 /**
  * Transform a Coriolis SLTF plain-text format ship layout into an SLEF JSON object
  * @param  {string} importString The plain-text string in SLTF format
- * @return {Object} the SLEF object wrapped in an array
+ * @return {[Object]} the SLEF object wrapped in an array
  */
 export function getSlefFromSltfFormat(importString) {
   const lines = normalizeAndValidateLines(importString);
