@@ -37,6 +37,7 @@ function sanitizeUtf8(string) {
  * @returns {string} The escaped string
  */
 function escape(string, charactersToEscape) {
+  charactersToEscape = (charactersToEscape || '') + '\\';
   let result = '';
 
   for (const character of string) {

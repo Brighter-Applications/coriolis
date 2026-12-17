@@ -14,7 +14,7 @@ const SLTF_MAX_LINE_LENGTH = 250;
  * @returns {string} The unescaped string
  */
 function unescape(str, charactersToUnescape) {
-  charactersToUnescape = charactersToUnescape || '';
+  charactersToUnescape = (charactersToUnescape || '') + '\\';
   let result = '';
   let escaped = false;
 
@@ -282,7 +282,22 @@ function getPlainTextLines(importString) {
  * @returns {string[]} The array of lines with comments removed
  */
 function stripLineComments(lines) {
-  return lines.map(line => splitByUnescapedDelimiterAndTrim(line, "#")[0]);
+  return lines.map((line) => {
+    for (let i = 0; i < line.length; i++) {
+      if (line[i] !== '#') continue;
+
+      let backslashes = 0;
+      for (let j = i - 1; j >= 0 && line[j] === '\\'; j--) { // look behind for backslashes
+        backslashes++;
+      }
+
+      if (backslashes % 2 === 0) {
+        return line.slice(0, i); // slice if this # was not escaped
+      }
+    }
+
+    return line;
+  });
 }
 
 /**
@@ -304,6 +319,10 @@ function normalizeAndValidateLines(importString) {
     throw new Error('SLTF input exceeds the ' + maxLength + '-character limit');
   }
 
+  if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(importString)) { // Reject any control characters other than tab; tabs are treated as ordinary whitespace
+    throw new Error('SLTF line ' + (i + 1) + ' contains disallowed control character(s)');
+  }
+
   let lines = getPlainTextLines(importString);
   if (lines.length > SLTF_MAX_LINES) {
     throw new Error('SLTF input exceeds the ' + SLTF_MAX_LINES + '-line limit');
@@ -313,15 +332,11 @@ function normalizeAndValidateLines(importString) {
     throw new Error('SLTF signature not found');
   }
 
-  lines = stripLineComments(lines).filter(line => line.trim() !== ''); // drop any whitespace only/empty lines that may exist due to removing comments
+  lines = stripLineComments(lines).map(line => line.trim()).filter(line => line !== ''); // remove comments, and drop any whitespace only and/or empty lines that may exist due to removing comments
 
   for (let i = 0; i < lines.length; i++) {
     if (lines[i].length > SLTF_MAX_LINE_LENGTH) {
       throw new Error('SLTF line ' + (i + 1) + ' exceeds the ' + SLTF_MAX_LINE_LENGTH + '-character limit');
-    }
-
-    if (/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F]/.test(lines[i])) { // Reject any (remaining) control characters other than tab; tabs are treated as ordinary whitespace
-      throw new Error('SLTF line ' + (i + 1) + ' contains disallowed control character(s)');
     }
   }
 
