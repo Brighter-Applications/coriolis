@@ -1118,6 +1118,69 @@ function getCoreModules(ship, lines, shipData) {
 }
 
 /**
+ * Get all the optional internal module objects
+ * @param {string} ship The (lowercase) ship
+ * @param {string[]} lines The (lowercase) lines
+ * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
+ */
+function getOptionalModules(ship, lines) {
+  const optionalModuleLines = getModuleLinesByType(lines, 'optional');
+  const shipOptionalInternalSlots = structuredClone(lookupSlotsForShip(ship, 'optional'));
+
+  const slotsCount = {};
+  const optionalModules = [];
+
+  for (let i = 1; i < optionalModuleLines.length; i++) { // skip section header
+    const slot = getSlot(optionalModuleLines[i]);
+
+    if (typeof slot !== 'string' || slot.length < 2) {
+      console.warn('Could not find a valid slot for optional module');
+      continue;
+    }
+
+    const slotSize = Number(slot.slice(1));
+    if (!Number.isFinite(slotSize)) {
+      console.warn('Could not find a valid slot size for optional module');
+      continue;
+    }
+
+    let shipSlot, shipSlotType, shipSlotSize;
+    do {
+      shipSlot = shipOptionalInternalSlots.shift();
+      if (shipSlot === undefined) {
+        console.warn('No suitable internal slot remains for size "' + slotSize + '"');
+        return optionalModules; // return whatever we build up to this point
+      }
+
+      shipSlotType = getShipSlotType(shipSlot);
+      shipSlotSize = getShipSlotSize(shipSlot);
+    } while (shipSlotSize > slotSize); // skip larger ship slots that have been skipped over in the SLTF data
+
+    if (shipSlotSize < slotSize) {
+      shipOptionalInternalSlots.unshift(shipSlot); // keep this smaller ship slot available for the next iteration of this loop
+      console.warn('No internal slot matches imported slot size "' + slotSize + '"');
+      continue;
+    }
+
+    const moduleName = getModuleName(optionalModuleLines[i]);
+    const moduleSize = getModuleSize(optionalModuleLines[i]);
+    if (moduleSize > slotSize) { // Note: at this point, shipSlotSize === slotSize
+      console.warn('Optional Internal module "' + moduleName + '" too large for the available slot');
+      continue;
+    }
+
+    const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
+    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, (slotsCount[shipSlotType] || 0) + 1, moduleName, blueprints, experimentalEffect);
+    if (optionalModule !== null) {
+      optionalModules.push(optionalModule);
+      slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
+    }
+  }
+
+  return optionalModules;
+}
+
+/**
  * Get all the defined weapon module objects
  * @param {string} ship The (lowercase) ship
  * @param {Array} lines The (lowercase) lines
@@ -1212,69 +1275,6 @@ function getUtilityModules(ship, lines) {
   }
 
   return utilityModules;
-}
-
-/**
- * Get all the optional internal module objects
- * @param {string} ship The (lowercase) ship
- * @param {string[]} lines The (lowercase) lines
- * @returns {{Slot: string, Item: string, On: boolean, Priority: number, Engineering?: Object}[]}
- */
-function getOptionalModules(ship, lines) {
-  const optionalModuleLines = getModuleLinesByType(lines, 'optional');
-  const shipOptionalInternalSlots = structuredClone(lookupSlotsForShip(ship, 'optional'));
-
-  const slotsCount = {};
-  const optionalModules = [];
-
-  for (let i = 1; i < optionalModuleLines.length; i++) { // skip section header
-    const slot = getSlot(optionalModuleLines[i]);
-
-    if (typeof slot !== 'string' || slot.length < 2) {
-      console.warn('Could not find a valid slot for optional module');
-      continue;
-    }
-
-    const slotSize = Number(slot.slice(1));
-    if (!Number.isFinite(slotSize)) {
-      console.warn('Could not find a valid slot size for optional module');
-      continue;
-    }
-
-    let shipSlot, shipSlotType, shipSlotSize;
-    do {
-      shipSlot = shipOptionalInternalSlots.shift();
-      if (shipSlot === undefined) {
-        console.warn('No suitable internal slot remains for size "' + slotSize + '"');
-        return optionalModules; // return whatever we build up to this point
-      }
-
-      shipSlotType = getShipSlotType(shipSlot);
-      shipSlotSize = getShipSlotSize(shipSlot);
-    } while (shipSlotSize > slotSize); // skip larger ship slots that have been skipped over in the SLTF data
-
-    if (shipSlotSize < slotSize) {
-      shipOptionalInternalSlots.unshift(shipSlot); // keep this smaller ship slot available for the next iteration of this loop
-      console.warn('No internal slot matches imported slot size "' + slotSize + '"');
-      continue;
-    }
-
-    const moduleName = getModuleName(optionalModuleLines[i]);
-    const moduleSize = getModuleSize(optionalModuleLines[i]);
-    if (moduleSize > slotSize) { // Note: at this point, shipSlotSize === slotSize
-      console.warn('Optional Internal module "' + moduleName + '" too large for the available slot');
-      continue;
-    }
-
-    const [blueprints, experimentalEffect] = getEngineeringStrings(optionalModuleLines[i]);
-    const optionalModule = getOptionalModuleObject(shipSlotType, slotSize, (slotsCount[shipSlotType] || 0) + 1, moduleName, blueprints, experimentalEffect);
-    if (optionalModule !== null) {
-      optionalModules.push(optionalModule);
-      slotsCount[shipSlotType] = (slotsCount[shipSlotType] || 0) + 1;
-    }
-  }
-
-  return optionalModules;
 }
 
 /**
