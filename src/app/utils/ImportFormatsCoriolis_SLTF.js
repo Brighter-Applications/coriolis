@@ -566,11 +566,11 @@ function getEngineeringStrings(line) {
 
 /**
  * Split the name + grade string for a blueprint into its name, and its grade
- * @param {string} blueprintString The (valid) blueprint string
+ * @param {string} blueprintString The (lowercase) blueprint string
  * @returns {[string|null, number|null]} The (lowercase) name, and the grade
  */
 function getBlueprintNameAndGrade(blueprintString) {
-  const matches =  (blueprintString || '').match(/^\s*(.+?)\s+G([1-5])\s*$/);
+  const matches =  (blueprintString || '').match(/^\s*(.+?)\s+g([1-5])\s*$/);
   if (!matches) {
     return [null, null];
   }
@@ -880,7 +880,7 @@ function getArmourModuleObject(ship, armourName, blueprints, experimentalEffect)
     }
   }
 
-  console.log('Could not find Armour module "' + armourName + '" for the given ship');
+  console.warn('Could not find Armour module "' + armourName + '" for the given ship');
   return null;
 }
 
@@ -897,7 +897,7 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect) {
   const slotToSlotName = {pp: 'PowerPlant', thr: 'MainEngines', fsd: 'FrameShiftDrive', ls: 'LifeSupport', pd: 'PowerDistributor', sen: 'Radar', ft: 'FuelTank'};
 
   if (!Object.keys(slotToGroup).includes(slot)) {
-    console.log('Found unknown core module slot "' + slot + '"');
+    console.warn('Found unknown core module slot "' + slot + '"');
     return null;
   }
 
@@ -909,7 +909,7 @@ function getCoreModuleObject(slot, moduleName, blueprints, experimentalEffect) {
     }
   }
 
-  console.log('Could not find ' + slotToSlotName[slot] + ' module "' + moduleName + '"');
+  console.warn('Could not find ' + slotToSlotName[slot] + ' module "' + moduleName + '"');
   return null;
 }
 
@@ -937,7 +937,7 @@ function getWeaponModuleObject(slotSize, slotSizeCount, moduleName, blueprints, 
       if (module.class === 0) continue; // Skip utility modules
 
       if (module.mount && !hasNonNullProperty(mountToMount, module.mount)) {
-        console.log('Found a module with an unknown mount type "' + module.mount + '"');
+        console.warn('Found a module with an unknown mount type "' + module.mount + '"');
         continue;
       }
 
