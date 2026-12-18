@@ -623,10 +623,12 @@ export default class OutfittingPage extends Page {
         formats={[
           {
             name: 'JSON',
+            description: translate('PHRASE_JSON_EXPORT_DESC'),
             data: toDetailedBuild(buildName, ship, ship.toString())
           },
           {
             name: 'SLEF',
+            description: translate('PHRASE_SLEF_EXPORT_DESC'),
             data: toSLEF(buildName, ship)
           }
         ]}

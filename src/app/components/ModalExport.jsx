@@ -195,11 +195,28 @@ export default class ModalExport extends TranslatedComponent {
               onClick={() => this._selectFormat(index)}
               style={{
                 marginRight: '0.5em',
-                fontWeight: this.state.selectedFormat === index ? 'bold' : 'normal'
+                fontWeight: this.state.selectedFormat === index ? 'bold' : 'normal',
+                opacity: this.state.selectedFormat === index ? 1 : 0.75,
               }}
             >
               {format.name}
             </button>
+          ))}
+        </div>
+      );
+    }
+
+    let formatDescriptions = null;
+    if (this.state.formats.length > 1) {
+      formatDescriptions = (
+        <div className='format-description' ref={node => this.formatDescriptions = node}>
+          {this.state.formats.map((format, index) => (
+            <div
+              key={index}
+              style={{ display: this.state.selectedFormat === index ? 'block' : 'none' }}
+            >
+              {format.description}
+            </div>
           ))}
         </div>
       );
@@ -219,6 +236,7 @@ export default class ModalExport extends TranslatedComponent {
       <h2>{translate(this.props.title || 'Export')}</h2>
       {description}
       {formatButtons}
+      {formatDescriptions}
       {copyButton}
       <div>
         <textarea className='cb json' ref={node => this.exportField = node} readOnly value={this.state.exportJson} />
