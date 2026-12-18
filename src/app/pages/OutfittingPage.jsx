@@ -624,6 +624,7 @@ export default class OutfittingPage extends Page {
         formats={[
           {
             name: 'SLTF',
+            description: translate('PHRASE_SLTF_EXPORT_DESC'),
             data: toSLTF(buildName, ship)
           },
           {
