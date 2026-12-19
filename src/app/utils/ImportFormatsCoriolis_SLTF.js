@@ -163,7 +163,7 @@ function lookupSlotsForShip(ship, type) {
 }
 
 /**
- * Get the fdname key for a blueprint
+ * Get the fdName key for a blueprint
  * @param {string} moduleGroup The module group
  * @param {string} blueprintName The (lowercase) blueprint name
  * @returns {string|null}
@@ -180,12 +180,12 @@ function lookupBlueprintFdName(moduleGroup, blueprintName) {
       continue;
     }
     if (Modifications.blueprints[ blueprint ].name.toLowerCase() === blueprintName) {
-      if (!Modifications.blueprints[ blueprint ].fdname) {
-        console.warn('Could not find fdname for blueprint "' + blueprint + '"');
+      if (!Modifications.blueprints[ blueprint ].fdName) {
+        console.warn('Could not find fdName for blueprint "' + blueprint + '"');
         return null;
       }
 
-      return Modifications.blueprints[ blueprint ].fdname;
+      return Modifications.blueprints[ blueprint ].fdName;
     }
   }
   return null;
