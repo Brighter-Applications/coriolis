@@ -168,7 +168,7 @@ function lookupSlotsForShip(ship, type) {
  * @param {string} blueprintName The (lowercase) blueprint name
  * @returns {string|null}
  */
-function lookupBlueprintFdName(moduleGroup, blueprintName) {
+function lookupBlueprintFdIdAndFdName(moduleGroup, blueprintName) {
   if (!Modifications.modules[ moduleGroup ]?.blueprints) {
     console.warn('Could not find module blueprints for moduleGroup "' + moduleGroup + '"');
     return null;
@@ -185,7 +185,10 @@ function lookupBlueprintFdName(moduleGroup, blueprintName) {
         return null;
       }
 
-      return Modifications.blueprints[ blueprint ].fdName;
+      return [
+        Modifications.blueprints[ blueprint ].fdId,
+        Modifications.blueprints[ blueprint ].fdName,
+      ];
     }
   }
   return null;
@@ -664,7 +667,7 @@ function getModifiedFeatureValue(featureName, featureCurrentValue, featureModifi
  * @returns {[{fdName?: string, grade?: number}, {[featureName: string]: number}, {[featureName: string]: number}]} the first blueprint name and grade, original value for each affected feature, and the modified value for each affected feature
  */
 function applyBlueprints(module, blueprints) {
-  const moduleMainBlueprint = {fdName: null, grade: null};
+  const moduleMainBlueprint = {fdId: null, fdName: null, grade: null};
   const moduleOriginalFeatureValues = {};
   const modifiedFeatureValues = {};
 
@@ -675,8 +678,9 @@ function applyBlueprints(module, blueprints) {
     }
 
     if (!moduleMainBlueprint.fdName) { // The 'main' blueprint is simply the first blueprint we can find a name for
-      const fdName = lookupBlueprintFdName(module.grp, blueprintName);
+      const [fdId, fdName] = lookupBlueprintFdIdAndFdName(module.grp, blueprintName);
       if (fdName !== null) {
+        moduleMainBlueprint.fdId = fdId;
         moduleMainBlueprint.fdName = fdName;
         moduleMainBlueprint.grade = blueprintGrade;
       }
@@ -766,7 +770,7 @@ function getEngineeringObject(module, blueprints, experimentalEffect) {
   const [experimentalEffectKey, moduleOriginalFeatureValues, modifiedFeatureValues] = applyExperimentalEffect(module, experimentalEffect, blueprintOriginalValues, blueprintModifiedValues);
 
   const engineeringObject = {
-    // BlueprintID: null, // TODO: This property should be added to coriolis-data, if possible
+    BlueprintID: moduleMainBlueprint.fdId,
     BlueprintName: moduleMainBlueprint.fdName,
     Level: moduleMainBlueprint.grade,
     Quality: 1,
