@@ -2,7 +2,7 @@ import { Ships, Modules, Modifications } from 'coriolis-data/dist';
 
 // ---[ SLTF sanity boundaries ]-------------------------
 
-const SLTF_MAX_LINES = 200;
+const SLTF_MAX_LINES = 100;
 const SLTF_MAX_LINE_LENGTH = 250;
 
 // ---[ generic helper functions ]-------------------------
