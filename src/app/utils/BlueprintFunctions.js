@@ -429,7 +429,7 @@ export function getBlueprint(name, module) {
   // Start with a copy of the blueprint
   const findMod = val => Object.keys(Modifications.blueprints).find(elem => elem.toString().toLowerCase().search(val.toString().toLowerCase().replace(/(OutfittingFieldType_|persecond)/igm, '')) >= 0);
   const found = Modifications.blueprints[findMod(name)];
-  if (!found || !found.fdname) {
+  if (!found || !found.fdName) {
     console.error('Blueprint not found:', name);
     return {};
   }

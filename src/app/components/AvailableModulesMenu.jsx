@@ -1185,13 +1185,13 @@ export default class AvailableModulesMenu extends TranslatedComponent {
         if (fav.blueprint) {
           ship.bulkheads.m.blueprint = {};
           if (fav.blueprint.name) {
-            const blueprint = getBlueprint(fav.blueprint.fdname || fav.blueprint.name, ship.bulkheads.m);
+            const blueprint = getBlueprint(fav.blueprint.fdName || fav.blueprint.name, ship.bulkheads.m);
             if (blueprint) {
               ship.bulkheads.m.blueprint = JSON.parse(JSON.stringify(blueprint));
               ship.bulkheads.m.blueprint.grade = fav.blueprint.grade;
             } else {
               ship.bulkheads.m.blueprint.name = fav.blueprint.name;
-              ship.bulkheads.m.blueprint.fdname = fav.blueprint.fdname;
+              ship.bulkheads.m.blueprint.fdName = fav.blueprint.fdName;
               ship.bulkheads.m.blueprint.grade = fav.blueprint.grade;
             }
           }
@@ -1220,13 +1220,13 @@ export default class AvailableModulesMenu extends TranslatedComponent {
       mod.blueprint = {};
       if (fav.blueprint.name) {
         // Reconstruct the blueprint object
-        const blueprint = getBlueprint(fav.blueprint.fdname || fav.blueprint.name, mod);
+        const blueprint = getBlueprint(fav.blueprint.fdName || fav.blueprint.name, mod);
         if (blueprint) {
           mod.blueprint = JSON.parse(JSON.stringify(blueprint));
           mod.blueprint.grade = fav.blueprint.grade;
         } else {
           mod.blueprint.name = fav.blueprint.name;
-          mod.blueprint.fdname = fav.blueprint.fdname;
+          mod.blueprint.fdName = fav.blueprint.fdName;
           mod.blueprint.grade = fav.blueprint.grade;
         }
       }

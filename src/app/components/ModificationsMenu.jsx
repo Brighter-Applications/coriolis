@@ -315,10 +315,10 @@ export default class ModificationsMenu extends TranslatedComponent {
 
   /**
    * Activated when a blueprint is selected
-   * @param  {int} fdname     The Frontier name of the blueprint
+   * @param  {int} fdName     The Frontier name of the blueprint
    * @param  {int} grade      The grade of the selected blueprint
    */
-  _blueprintSelected(fdname, grade) {
+  _blueprintSelected(fdName, grade) {
     this.context.tooltip(null);
     const { m, ship } = this.props;
 
@@ -329,11 +329,11 @@ export default class ModificationsMenu extends TranslatedComponent {
     // For grade-changeable pre-engineered modules, only allow their specific blueprint
     if (m.preEngineered && m.preEngineered.gradeChangeable && !m.preEngineered.reengineerable) {
       const allowedBlueprints = m.preEngineered.blueprints || [];
-      const isAllowed = allowedBlueprints.some(bp => bp.toLowerCase() === fdname.toLowerCase() || fdname.toLowerCase().includes(bp.toLowerCase()));
+      const isAllowed = allowedBlueprints.some(bp => bp.toLowerCase() === fdName.toLowerCase() || fdName.toLowerCase().includes(bp.toLowerCase()));
       if (!isAllowed) return;
     }
 
-    const blueprint = getBlueprint(fdname, m);
+    const blueprint = getBlueprint(fdName, m);
     blueprint.grade = grade;
     ship.setModuleBlueprint(m, blueprint);
     setPercent(ship, m, 100);
@@ -562,11 +562,11 @@ export default class ModificationsMenu extends TranslatedComponent {
     // REMOVE the blueprint object creation from render - this was destroying saved experimentals
     // The blueprint object is now created once in the constructor
 
-    // If the fdname is Weapon_Overcharged, we need to check if it's an MC
-    if (m.blueprint && m.blueprint.fdname) {
-      // Set the bprintSearchName value to the fdname of the blueprint for this module
-      bprintSearchName = m.blueprint.fdname;
-      if (m.blueprint.fdname === 'Weapon_Overcharged') {
+    // If the fdName is Weapon_Overcharged, we need to check if it's an MC
+    if (m.blueprint && m.blueprint.fdName) {
+      // Set the bprintSearchName value to the fdName of the blueprint for this module
+      bprintSearchName = m.blueprint.fdName;
+      if (m.blueprint.fdName === 'Weapon_Overcharged') {
         // If the module is a MultiCannon, we need to fix the blueprint search name
         if (m.symbol.match(/MultiCannon/i)) {
           bprintSearchName = 'MC_Overcharged';
@@ -575,7 +575,7 @@ export default class ModificationsMenu extends TranslatedComponent {
     }
 
     // Only clear blueprint for non-pre-engineered modules
-    if (!m.preEngineered && (!m.blueprint || !m.blueprint.name || !m.blueprint.fdname || !Modifications.modules[m.grp].blueprints || !Modifications.modules[m.grp].blueprints[bprintSearchName])) {
+    if (!m.preEngineered && (!m.blueprint || !m.blueprint.name || !m.blueprint.fdName || !Modifications.modules[m.grp].blueprints || !Modifications.modules[m.grp].blueprints[bprintSearchName])) {
       this.props.ship.clearModuleBlueprint(m);
       this.props.ship.clearModuleSpecial(m);
     }
