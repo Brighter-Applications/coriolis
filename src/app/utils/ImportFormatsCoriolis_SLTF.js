@@ -1349,8 +1349,8 @@ export function getSlefFromSltfFormat(importString) {
     },
   };
 
-  console.log('SUCCESS!');
-  console.log(shipObject);
+  // console.log('SUCCESS!');
+  // console.log(shipObject);
 
   return [shipObject];
 }
