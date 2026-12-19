@@ -229,7 +229,7 @@ function lookupBlueprintFeatureLabel(moduleGroup, blueprintFeatureName) {
 /**
  * Get the fdev key for an experimental effect
  * @param {string} moduleGroup The module group
- * @param {string} experimentalEffect The (lowercase) experimental effect
+ * @param {string} experimentalEffectName The (lowercase) experimental effect
  * @returns {string|null}
  */
 function lookupExperimentalEffectKey(moduleGroup, experimentalEffectName) {
