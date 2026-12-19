@@ -99,7 +99,7 @@ function hasNonNullProperty(object, property) {
  * @type {string[]}
  */
 const FEATURES_REQUIRING_MULTIPLIER = [
-  'hullboost', 'explres', 'kinres', 'thermres', 'causres',
+  'hullboost', 'optmul', 'explres', 'kinres', 'thermres', 'causres',
 ];
 
 /**
