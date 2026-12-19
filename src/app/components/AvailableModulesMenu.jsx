@@ -595,79 +595,24 @@ export default class AvailableModulesMenu extends TranslatedComponent {
    * Determine if a module is compact (only size/class) or named
    */
   _isCompactModule = (mod) => {
-    // Bulkheads are never compact
-    const isBulkhead = mod.grp === 'bh' || mod.grp === 'armour' ||
-                      (mod.name && mod.name.toLowerCase().includes('bulkhead'));
-
-    if (isBulkhead) return false;
-
-    // If it has no name, it's compact (just size/rating like "5A", "2F", "1I")
-    if (!mod.name) return true;
-
-    // If the name is just the class/rating repeated, it's compact
-    if (mod.class && mod.rating && mod.name === `${mod.class}${mod.rating}`) return true;
-
-    // Special/unique modules should NEVER be compact (like Disruptor, Pacifier, etc.)
-    const specialModuleNames = [
-      'disruptor',
-      'pacifier',
-      'retributor',
-      'enforcer',
-      'cytoscrambler',
-      'advanced',
-      'enhanced',
-      'modified',
-      'prismatic',
-      'bi-weave',
-      'guardian',
-      'ax',
-      'caustic',
-      'enzyme',
-      'nanite',
-      'abrasion',
-      'seismic',
-      'sub-surface',
-      'displacement',
-      'mining',
-      'detailed surface scanner',
-      'supercruise assist',
-      'docking computer',
-      'fighter hangar',
-      'planetary vehicle hangar',
-      'corrosion resistant',
-      'military grade',
-      'lightweight',
-      'reinforced',
-      'mirrored',
-      'reactive'
+    const NON_COMPACT = [
+      'Abr Blast (LR)', 'Advanced Docking Computer', 'Advanced Missile Rack', 'Advanced Planetary Approach Suite (Odyssey)', 'Advanced Plasma Acc', 'AX MC (OC, Auto-Load)',
+      'AX MRack (HCap+RFire)', 'Balanced', 'Caust Enzyme (High Cap)', 'Caustic Sink Launcher', 'Chaff Launcher', 'Concord Cannon', 'Corrosion Resistant', 'Cytoscrambler',
+      'Detailed Surface Scanner V1', 'Detailed Surface Scanner', 'Disruptor', 'Double Screaming', 'Drag Seeker', 'Electronic Countermeasure', 'Enduring Feedback', 'Enforcer',
+      'Enhanced Performance', 'Enhanced Xeno Scanner', 'Expanded Capacity Cargo Rack', 'Extended Cargo Rack', 'Extraction Missile', 'Far-Reaching', 'Force Impact Cannon',
+      'Frame Shift Drive (SCO)', 'Frame Shift Drive Mk II (SCO)', 'FSD (SCO) PreEng (V1)', 'FSD PreEng (V1)', 'Gauss (HCap + RFire)', 'Guardian Hybrid Power Plant',
+      'Guardian Power Distributor', 'Heat Sink Launcher (Sirius)', 'Heat Sink Launcher', 'Heavy Duty MRP', 'Imperial Hammer', 'Lightweight Thermal Seeker', 'Lockdown Seeker',
+      'Long Range DSS', 'Long Range', 'MC (HCap+RFire+Phase)', 'Mining Lance', 'Mining Laser V1', 'Mining Multi Limpet Controller', 'Mining Volley Repeater',
+      'Mk II Mining Multi-Limpet Controller', 'Mk II Plasma Shock Accelerator', 'MkII Agile Boost Thrusters', 'MkII Cargo Rack', 'MkII Gravity Optimised Thrusters',
+      'Operations Multi Limpet Controller', 'Overloaded Beam', 'Pacifier', 'Pack-Hound', 'Planetary Approach Suite (Horizons)', 'Plasma Charger (OC+Foc)', 'Point Defence',
+      'Pulse Wave Xeno Scanner', 'Railgun (HCap+LR+FCasc)', 'Rapid Phase', 'Regenerative Burst', 'Rescue Multi Limpet Controller', 'Retributor',
+      'Rocket Propelled FSD Disruptor', 'Seek (HCap+RF+Drag)', 'Shard (Long Range)', 'Shard (LR+Foc+SPen)', 'Shock Mine Launcher', 'Shutdown Field Neutraliser',
+      'Standard Docking Computer', 'Supercruise Assist', 'Support Focused', 'Thargoid Pulse Neutraliser', 'Universal Multi Limpet Controller', 'V1 Frame Shift Drive (SCO)',
+      'V1 Seek (HCap+LW+TC)', 'Xeno Multi Limpet Controller', 'Xeno Scanner', 'Unrecognised Power Plant', 'Unrecognised Frame Shift Drive', 'Unrecognised Power Distributor',
+      'Unrecognised Utility', 'Unrecognised Weapon', 'Unrecognised Module',
     ];
 
-    if (mod.name) {
-      const lowerName = mod.name.toLowerCase();
-      const isSpecialModule = specialModuleNames.some(special => lowerName.includes(special));
-
-      if (isSpecialModule) {
-        return false; // Special modules are NEVER compact
-      }
-    }
-
-    // Only very basic standard modules should be in grid format
-    const basicGridModules = [
-      'cargo rack',
-      'fuel tank'
-    ];
-
-    if (mod.name) {
-      const lowerName = mod.name.toLowerCase();
-      const isBasicGridModule = basicGridModules.some(type => lowerName === type);
-
-      if (isBasicGridModule) {
-        return true; // Only exact matches for basic modules are compact
-      }
-    }
-
-    // Everything else with a name should be in the named list
-    return false;
+    return (NON_COMPACT.includes(mod.name) === false);
   }
 
   /**
@@ -1240,13 +1185,13 @@ export default class AvailableModulesMenu extends TranslatedComponent {
         if (fav.blueprint) {
           ship.bulkheads.m.blueprint = {};
           if (fav.blueprint.name) {
-            const blueprint = getBlueprint(fav.blueprint.fdname || fav.blueprint.name, ship.bulkheads.m);
+            const blueprint = getBlueprint(fav.blueprint.fdName || fav.blueprint.name, ship.bulkheads.m);
             if (blueprint) {
               ship.bulkheads.m.blueprint = JSON.parse(JSON.stringify(blueprint));
               ship.bulkheads.m.blueprint.grade = fav.blueprint.grade;
             } else {
               ship.bulkheads.m.blueprint.name = fav.blueprint.name;
-              ship.bulkheads.m.blueprint.fdname = fav.blueprint.fdname;
+              ship.bulkheads.m.blueprint.fdName = fav.blueprint.fdName;
               ship.bulkheads.m.blueprint.grade = fav.blueprint.grade;
             }
           }
@@ -1275,13 +1220,13 @@ export default class AvailableModulesMenu extends TranslatedComponent {
       mod.blueprint = {};
       if (fav.blueprint.name) {
         // Reconstruct the blueprint object
-        const blueprint = getBlueprint(fav.blueprint.fdname || fav.blueprint.name, mod);
+        const blueprint = getBlueprint(fav.blueprint.fdName || fav.blueprint.name, mod);
         if (blueprint) {
           mod.blueprint = JSON.parse(JSON.stringify(blueprint));
           mod.blueprint.grade = fav.blueprint.grade;
         } else {
           mod.blueprint.name = fav.blueprint.name;
-          mod.blueprint.fdname = fav.blueprint.fdname;
+          mod.blueprint.fdName = fav.blueprint.fdName;
           mod.blueprint.grade = fav.blueprint.grade;
         }
       }
@@ -1973,7 +1918,7 @@ export default class AvailableModulesMenu extends TranslatedComponent {
         return false;
       });
 
-      console.log(`Search for "${query}" found ${filteredModules.length} modules out of ${allModulesForSearch.length} (ignoring category filters)`);
+      // console.log(`Search for "${query}" found ${filteredModules.length} modules out of ${allModulesForSearch.length} (ignoring category filters)`);
     }
 
     // Process filtered modules

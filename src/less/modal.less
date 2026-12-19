@@ -110,8 +110,32 @@
     }
   }
 
+  .proceed,
   .dismiss {
     background-color: @primary-bg;
+  }
+
+  .format-description {
+    margin: -1.5em 0 0 1em;
+    font-size: 0.75em;
+    color: @primary;
+    opacity: 0.9;
+  }
+
+  .export-copy-wrapper {
+    position: relative;
+    color: @primary;
+  }
+
+  .export-copy-outer {
+    position: absolute;
+    top: -25px;
+    right: -16px;
+    font-size: 1.3em;
+  }
+
+  .export-copy-inner {
+    margin-top: -15px;
   }
 
   .mats-columns {
@@ -313,4 +337,16 @@
   strong {
     color: @primary-disabled;
   }
+}
+
+.imprt_text {
+  font-size: 0.9em;
+}
+
+.imprt_text p {
+  margin-left: 0;
+}
+
+.imprt_text ul {
+  margin-left: 1em;
 }

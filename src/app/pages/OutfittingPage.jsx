@@ -623,10 +623,12 @@ export default class OutfittingPage extends Page {
         formats={[
           {
             name: 'JSON',
+            description: translate('PHRASE_JSON_EXPORT_DESC'),
             data: toDetailedBuild(buildName, ship, ship.toString())
           },
           {
             name: 'SLEF',
+            description: translate('PHRASE_SLEF_EXPORT_DESC'),
             data: toSLEF(buildName, ship)
           }
         ]}
@@ -969,7 +971,7 @@ export default class OutfittingPage extends Page {
             />
             <button
               className="build-action-save"
-              onClick={canSave && this._saveBuild}
+              onClick={canSave ? this._saveBuild : null}
               disabled={!canSave}
               onMouseOver={termtip.bind(null, 'save')}
               onMouseOut={hide}
@@ -982,7 +984,7 @@ export default class OutfittingPage extends Page {
             </button>
             <div className={cn('build-actions-list', { open: this.state.buildActionsOpen })}>
             <button
-              onClick={canRename && this._renameBuild}
+              onClick={canRename ? this._renameBuild : null}
               disabled={!canRename}
               onMouseOver={termtip.bind(null, 'rename')}
               onMouseOut={hide}
@@ -993,7 +995,7 @@ export default class OutfittingPage extends Page {
               <span className="build-action-label">{translate('rename build')}</span>
             </button>
             <button
-              onClick={canReload && this._reloadBuild}
+              onClick={canReload ? this._reloadBuild : null}
               disabled={!canReload}
               onMouseOver={termtip.bind(null, 'reload')}
               onMouseOut={hide}
@@ -1003,7 +1005,7 @@ export default class OutfittingPage extends Page {
             </button>
             <button
               className={'danger'}
-              onClick={savedCode && this._deleteBuild}
+              onClick={savedCode ? this._deleteBuild : null}
               disabled={!savedCode}
               onMouseOver={termtip.bind(null, 'delete')}
               onMouseOut={hide}
@@ -1012,7 +1014,7 @@ export default class OutfittingPage extends Page {
               <span className="build-action-label">{translate('delete build')}</span>
             </button>
             <button
-              onClick={code && this._resetBuild}
+              onClick={code ? this._resetBuild : null}
               disabled={!code}
               onMouseOver={termtip.bind(null, 'reset')}
               onMouseOut={hide}
@@ -1021,7 +1023,7 @@ export default class OutfittingPage extends Page {
               <span className="build-action-label">{translate('reset build')}</span>
             </button>
             <button
-              onClick={buildName && this._exportBuild}
+              onClick={buildName ? this._exportBuild : null}
               disabled={!buildName}
               onMouseOver={termtip.bind(null, 'export')}
               onMouseOut={hide}
