@@ -98,7 +98,7 @@ function hasNonNullProperty(object, property) {
  * An array that lists each feature that needs to be represented/displayed as a percentage value, rather than a decimal value
  * @type {string[]}
  */
-const FEATURES_REQUIRING_MULTIPLIER = [
+const FEATURES_REQUIRING_MULTIPLIER = [ // TODO: this list might contain ambiguous keys; change to unique keys (and figure out which unique key candidates we have).
   'causres', 'explres', 'hullboost', 'kinres', 'optmul', 'range', 'thermres',
 ];
 
