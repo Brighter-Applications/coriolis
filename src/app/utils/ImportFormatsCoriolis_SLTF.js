@@ -674,7 +674,7 @@ function applyBlueprints(module, blueprints) {
       continue;
     }
 
-    if (!moduleMainBlueprint.fdName) { // The 'main' blueprint is simply the first blueprint we can find a name for TODO: check this assumption
+    if (!moduleMainBlueprint.fdName) { // The 'main' blueprint is simply the first blueprint we can find a name for
       const fdName = lookupBlueprintFdName(module.grp, blueprintName);
       if (fdName !== null) {
         moduleMainBlueprint.fdName = fdName;
