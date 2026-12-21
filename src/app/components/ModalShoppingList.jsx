@@ -199,8 +199,8 @@ export default class ModalShoppingList extends TranslatedComponent {
     const currentBlueprintName = currentEngineering.blueprintName || currentEngineering.recipeName;
     const currentGrade = currentEngineering.level || currentEngineering.recipeLevel;
 
-    // Compare blueprint fdname and grade
-    if (targetBlueprint.fdname !== currentBlueprintName) return false;
+    // Compare blueprint fdName and grade
+    if (targetBlueprint.fdName !== currentBlueprintName) return false;
     if (targetBlueprint.grade !== currentGrade) return false;
 
     // Compare special effects
@@ -238,7 +238,7 @@ export default class ModalShoppingList extends TranslatedComponent {
     for (const name in matsNeeded) {
       if (!matsNeeded.hasOwnProperty(name)) continue;
       const needed = matsNeeded[name];
-      // Normalize display name to match fdname format (lowercase, no spaces)
+      // Normalize display name to match fdName format (lowercase, no spaces)
       const key = name.toLowerCase().replace(/ /g, '');
       const have = inventory[key] || 0;
       const diff = needed - have;
@@ -416,7 +416,7 @@ export default class ModalShoppingList extends TranslatedComponent {
         ? ModalShoppingList._extractEngineering(currentSlot)
         : { blueprint: null, grade: 0, experimental: null };
 
-      const targetBlueprint = module.m.blueprint.fdname;
+      const targetBlueprint = module.m.blueprint.fdName;
       const targetGrade = module.m.blueprint.grade;
       const targetExperimental = module.m.blueprint.special ? module.m.blueprint.special.edname : null;
 
@@ -599,8 +599,8 @@ export default class ModalShoppingList extends TranslatedComponent {
    * @returns updated item name
    */
   fixArmourItemNameForEDOMH(ship, item) {
-    // The module blueprint fdname contains "Armour_" it's a bulkhead and we need to pre-populate the item field with the correct name from the ship object
-    // If the bulkhead has a symbol (fdname), use it directly (e.g. Caspian Explorer)
+    // The module blueprint fdName contains "Armour_" it's a bulkhead and we need to pre-populate the item field with the correct name from the ship object
+    // If the bulkhead has a symbol (fdName), use it directly (e.g. Caspian Explorer)
     if (ship.bulkheads.m.symbol) {
       return ship.bulkheads.m.symbol;
     }
@@ -645,8 +645,8 @@ export default class ModalShoppingList extends TranslatedComponent {
         }
         if (module.m.blueprint.special) {
           let item = "";
-          // If the module blueprint fdname contains "Armour_" it's a bulkhead and we need to pre-populate the item field with the correct name from the ship object
-          if (module.m.blueprint.fdname.includes("Armour_")) {
+          // If the module blueprint fdName contains "Armour_" it's a bulkhead and we need to pre-populate the item field with the correct name from the ship object
+          if (module.m.blueprint.fdName.includes("Armour_")) {
             item = this.fixArmourItemNameForEDOMH(ship, item)
           }
           else {
@@ -667,8 +667,8 @@ export default class ModalShoppingList extends TranslatedComponent {
             continue;
           }
           let item = "";
-          // If the module blueprint fdname contains "Armour_" it's a bulkhead and we need to pre-populate the item field with the correct name from the ship object
-          if (module.m.blueprint.fdname.includes("Armour_")) {
+          // If the module blueprint fdName contains "Armour_" it's a bulkhead and we need to pre-populate the item field with the correct name from the ship object
+          if (module.m.blueprint.fdName.includes("Armour_")) {
             item = this.fixArmourItemNameForEDOMH(ship, item)
           }
           else {
@@ -676,7 +676,7 @@ export default class ModalShoppingList extends TranslatedComponent {
           }
           blueprints.push({
             "item": item,
-            "blueprint": module.m.blueprint.fdname,
+            "blueprint": module.m.blueprint.fdName,
             "grade": module.m.blueprint.grade,
             "highestGradePercentage":1.0
           });

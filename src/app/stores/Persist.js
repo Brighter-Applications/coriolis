@@ -518,7 +518,7 @@ export class Persist extends EventEmitter {
   /**
    * Add a module to favourites with its engineering data
    * @param {Object} favourite Object containing module data and engineering
-   *   { id, grp, class, rating, name, blueprint: { name, fdname, grade, special }, mods: {} }
+   *   { id, grp, class, rating, name, blueprint: { name, fdName, grade, special }, mods: {} }
    */
   addFavourite(favourite) {
     // Check for duplicates based on a composite key
@@ -577,7 +577,7 @@ export class Persist extends EventEmitter {
         mount: module.mount || null,
         blueprint: module.blueprint ? {
           name: module.blueprint.name || null,
-          fdname: module.blueprint.fdname || null,
+          fdName: module.blueprint.fdName || null,
           grade: module.blueprint.grade || null,
           special: module.blueprint.special ? {
             id: module.blueprint.special.id,

@@ -61,7 +61,7 @@ export function syncSingleBuild(link, shipId, buildName, code) {
     url,
     ...buildExports(shipId, buildName, code),
   }).then(() => {
-    console.log('[BuildSync] synced', displayName, '–', buildName);
+    // console.log('[BuildSync] synced', displayName, '–', buildName);
   }).catch(err => {
     console.warn('[BuildSync] failed to sync', displayName, '–', buildName, err);
   });
@@ -77,7 +77,7 @@ export function syncSingleBuild(link, shipId, buildName, code) {
 export function deleteSyncedBuild(link, shipId, buildName) {
   if (!link || !shipId || !buildName) return;
   deleteBuild(link, shipId, buildName).then(() => {
-    console.log('[BuildSync] deleted', shipId, '–', buildName);
+    // console.log('[BuildSync] deleted', shipId, '–', buildName);
   }).catch(err => {
     console.warn('[BuildSync] failed to delete', shipId, '–', buildName, err);
   });
@@ -105,5 +105,5 @@ export function syncAllBuilds(link) {
       count++;
     }
   }
-  console.log('[BuildSync] queued', count, 'build(s) for sync');
+  // console.log('[BuildSync] queued', count, 'build(s) for sync');
 }

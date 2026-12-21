@@ -34,6 +34,11 @@ export default class Module {
     return new Module(JSON.parse(JSON.stringify(this)));
   }
 
+  _getSpecialModifierValueForResistances(name, value) {
+    return value;
+  }
+
+
   /**
    * Get a value for a given modification
    * @param {Number} name The name of the modification
@@ -46,7 +51,7 @@ export default class Module {
 
     // DEBUG for EPT
     if (this.name === 'Enhanced Performance' && (name === 'minmass' || name === 'maxmass' || name === 'optmass')) {
-      console.log(`getModValue(${name}):`, 'this.mods=', this.mods, 'this.mods[' + name + ']=', this.mods ? this.mods[name] : 'N/A', 'result=', result);
+      // console.log(`getModValue(${name}):`, 'this.mods=', this.mods, 'this.mods[' + name + ']=', this.mods ? this.mods[name] : 'N/A', 'result=', result);
     }
 
     if ((!raw) && this.blueprint && this.blueprint.special) {
@@ -58,7 +63,7 @@ export default class Module {
         const multiplier = modification.type === 'percentage' ? 10000 : 100;
         if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
           // Apply resistance modding mechanisms to special effects subsequently
-          result = result + modifierActions[name] * (1 - (this[name] + result / multiplier)) * 100;
+          result = result + modifierActions[name] * (1 - (this[name] + result / multiplier)) * 10000;
         } else if (modification.method === 'additive') {
           result = result + modifierActions[name] * 100;
         } else if (modification.method === 'overwrite') {
@@ -88,7 +93,7 @@ export default class Module {
     }
     if (!valueiswithspecial) {
       // Resistance modifiers scale with the base value.
-      if (name === 'kinres' || name === 'thermres' || name === 'causres' || name === 'explres') {
+      if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
         let baseValue = this.get(name, false);
         value = (1 - baseValue) * value;
       }
@@ -100,8 +105,7 @@ export default class Module {
         const modification = Modifications.modifications[name];
         if (name === 'explres' || name === 'kinres' || name === 'thermres' || name === 'causres') {
           let res = (this[name] ? this[name] : 0) + value / 10000;
-          let experimental = modifierActions[name] / 100;
-          value = (experimental - res) / (experimental - 1) - this[name];
+          value = (modifierActions[name] - res) / (modifierActions[name] - 1) - this[name];
           value *= 10000;
           // value = ((baseMult - value / 10000) / (1 - modifierActions[name] / 100) - baseMult) * -10000;
         } else if (modification.method === 'additive') {
@@ -784,7 +788,7 @@ export default class Module {
 
       // DEBUG
       if (this.name === 'Enhanced Performance') {
-        console.log(`_getMassWithRelatedModifier(${name}):`, 'base=', this[name], 'direct mod=', mod);
+        // console.log(`_getMassWithRelatedModifier(${name}):`, 'base=', this[name], 'direct mod=', mod);
       }
 
       if (mod == null || isNaN(mod)) {
@@ -809,7 +813,7 @@ export default class Module {
 
         // DEBUG
         if (this.name === 'Enhanced Performance') {
-          console.log(`  No direct ${name} mod, inheriting from optmass:`, mod);
+          // console.log(`  No direct ${name} mod, inheriting from optmass:`, mod);
         }
       }
       if (mod != null && !isNaN(mod)) {
@@ -818,7 +822,7 @@ export default class Module {
 
         // DEBUG
         if (this.name === 'Enhanced Performance') {
-          console.log(`  Modified ${name}:`, this[name], '* (1 +', mod, '/ 10000) =', result);
+          // console.log(`  Modified ${name}:`, this[name], '* (1 +', mod, '/ 10000) =', result);
         }
       }
     }
@@ -870,7 +874,7 @@ export default class Module {
     // DEBUG for EPT
     if (this.name === 'Enhanced Performance' && type === 'speed') {
       const multVal = this.getModValue('optmul');
-      console.log(`getOptMul('speed'):`, 'base=', this[propName] || this['optmul'], 'mod=', multVal, 'result=', result);
+      // console.log(`getOptMul('speed'):`, 'base=', this[propName] || this['optmul'], 'mod=', multVal, 'result=', result);
     }
 
     return result;

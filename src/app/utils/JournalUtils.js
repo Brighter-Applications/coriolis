@@ -25,17 +25,17 @@ function _isValidImportedModule(module, moduleType) {
 
 /**
  * Obtain a module given its FD Name
- * @param {string} fdname the FD Name of the module
+ * @param {string} fdName the FD Name of the module
  * @return {Module} the module
  */
-function _moduleFromFdName(fdname) {
-  if (!fdname) return null;
-  fdname = fdname.toLowerCase();
+function _moduleFromFdName(fdName) {
+  if (!fdName) return null;
+  fdName = fdName.toLowerCase();
   // Check standard modules
   for (const grp in Modules.standard) {
     if (Modules.standard.hasOwnProperty(grp)) {
       for (const i in Modules.standard[grp]) {
-        if (Modules.standard[grp][i].symbol && Modules.standard[grp][i].symbol.toLowerCase() === fdname) {
+        if (Modules.standard[grp][i].symbol && Modules.standard[grp][i].symbol.toLowerCase() === fdName) {
           // Found it
           return new Module({ template: Modules.standard[grp][i] });
         }
@@ -47,7 +47,7 @@ function _moduleFromFdName(fdname) {
   for (const grp in Modules.hardpoints) {
     if (Modules.hardpoints.hasOwnProperty(grp)) {
       for (const i in Modules.hardpoints[grp]) {
-        if (Modules.hardpoints[grp][i].symbol && Modules.hardpoints[grp][i].symbol.toLowerCase() === fdname) {
+        if (Modules.hardpoints[grp][i].symbol && Modules.hardpoints[grp][i].symbol.toLowerCase() === fdName) {
           // Found it
           return new Module({ template: Modules.hardpoints[grp][i] });
         }
@@ -59,7 +59,7 @@ function _moduleFromFdName(fdname) {
   for (const grp in Modules.internal) {
     if (Modules.internal.hasOwnProperty(grp)) {
       for (const i in Modules.internal[grp]) {
-        if (Modules.internal[grp][i].symbol && Modules.internal[grp][i].symbol.toLowerCase() === fdname) {
+        if (Modules.internal[grp][i].symbol && Modules.internal[grp][i].symbol.toLowerCase() === fdName) {
           // Found it
           return new Module({ template: Modules.internal[grp][i] });
         }

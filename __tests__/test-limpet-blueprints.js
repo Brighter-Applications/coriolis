@@ -15,7 +15,7 @@ const TYPES = ['LightWeight', 'Reinforced', 'Shielded'];
 
 // Mirrors the check ModificationsMenu uses to show the applied blueprint
 function menuShowsBlueprint(m) {
-  const listed = Modifications.modules[m.grp].blueprints[m.blueprint.fdname];
+  const listed = Modifications.modules[m.grp].blueprints[m.blueprint.fdName];
   return Boolean(m.blueprint.name && listed && listed.grades && listed.grades[m.blueprint.grade]);
 }
 
@@ -38,7 +38,7 @@ describe('Limpet controller blueprints', function() {
         const legacy = prefix + '_' + type;
         for (const name of [legacy, legacy.toLowerCase()]) {
           const bp = getBlueprint(name, module);
-          expect({ [name]: bp.fdname }).toEqual({ [name]: 'Misc_' + type });
+          expect({ [name]: bp.fdName }).toEqual({ [name]: 'Misc_' + type });
           expect(bp.id).toBe(Modifications.blueprints['Misc_' + type].id);
         }
       }
@@ -46,8 +46,8 @@ describe('Limpet controller blueprints', function() {
   });
 
   it('does not change other blueprints', function() {
-    expect(getBlueprint('Sensor_LightWeight', { symbol: 'Int_Sensors_Size3_Class2' }).fdname).toBe('Sensor_LightWeight');
-    expect(getBlueprint('Misc_LightWeight', { symbol: 'Int_LifeSupport_Size3_Class2' }).fdname).toBe('Misc_LightWeight');
+    expect(getBlueprint('Sensor_LightWeight', { symbol: 'Int_Sensors_Size3_Class2' }).fdName).toBe('Sensor_LightWeight');
+    expect(getBlueprint('Misc_LightWeight', { symbol: 'Int_LifeSupport_Size3_Class2' }).fdName).toBe('Misc_LightWeight');
   });
 
   it('imports the EDSY SLEF from issue #913 with the blueprint shown in the engineering menu', function() {
@@ -55,7 +55,7 @@ describe('Limpet controller blueprints', function() {
     const ship = shipFromLoadoutJSON(slef[0].data);
     const slot = findSlot(ship, 'pc');
     expect(slot).toBeDefined();
-    expect(slot.m.blueprint.fdname).toBe('Misc_LightWeight');
+    expect(slot.m.blueprint.fdName).toBe('Misc_LightWeight');
     expect(slot.m.blueprint.grade).toBe(5);
     expect(slot.m.getMass()).toBeCloseTo(0.75, 2);
     expect(menuShowsBlueprint(slot.m)).toBe(true);
@@ -77,7 +77,7 @@ describe('Limpet controller blueprints', function() {
     const rebuilt = new Ship(id, Ships[id].properties, Ships[id].slots);
     rebuilt.buildFrom(legacyCode);
     const rebuiltSlot = findSlot(rebuilt, 'pc');
-    expect(rebuiltSlot.m.blueprint.fdname).toBe('Misc_LightWeight');
+    expect(rebuiltSlot.m.blueprint.fdName).toBe('Misc_LightWeight');
     expect(rebuiltSlot.m.blueprint.grade).toBe(5);
     expect(rebuiltSlot.m.getMass()).toBeCloseTo(0.75, 2);
     expect(menuShowsBlueprint(rebuiltSlot.m)).toBe(true);
@@ -87,7 +87,7 @@ describe('Limpet controller blueprints', function() {
     expect(resaved).not.toBe(legacyCode);
     const again = new Ship(id, Ships[id].properties, Ships[id].slots);
     again.buildFrom(resaved);
-    expect(findSlot(again, 'pc').m.blueprint.fdname).toBe('Misc_LightWeight');
+    expect(findSlot(again, 'pc').m.blueprint.fdName).toBe('Misc_LightWeight');
     expect(again.toString()).toBe(resaved);
   });
 });
