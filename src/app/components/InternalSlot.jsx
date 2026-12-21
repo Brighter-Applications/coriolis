@@ -63,7 +63,7 @@ export default class InternalSlot extends Slot {
       let classRating = m.class + m.rating;
       let { drag, drop, ship } = this.props;
       let { termtip, tooltip } = this.context;
-      let validMods = (Modifications.modules[m.grp] ? Modifications.modules[m.grp].modifications : []);
+      let validMods = (Modifications.modules[m.grp] ? Modifications.modules[m.grp].modifications.map(mod => mod.feature) : []);
       let showModuleResistances = Persist.showModuleResistances();
       // Check if module has engineering disabled
       let canBeEngineered = m.engineering !== false && m.engineering !== 'False';

@@ -278,7 +278,7 @@ export default class StandardSlotSection extends SlotSection {
             this.sectionRefMap.set('explorer', smRef);
           }
         }}>{translate('Explorer')}</li>
-        <li className={cn('lc', { disabled:  planetaryDisabled })} tabIndex={planetaryDisabled ? '' : '0'} onClick={!planetaryDisabled && this._optimizeExplorer.bind(this, true)} onKeyDown={this._keyDown} ref={smRef => {
+        <li className={cn('lc', { disabled:  planetaryDisabled })} tabIndex={planetaryDisabled ? '' : '0'} onClick={!planetaryDisabled ? this._optimizeExplorer.bind(this, true) : null} onKeyDown={this._keyDown} ref={smRef => {
           if (smRef) {
             this.sectionRefMap.set('planetary', smRef);
           }

@@ -368,7 +368,7 @@ function _buildEngineering(m) {
   if (!m || !m.blueprint || Object.keys(m.blueprint).length === 0) return null;
 
   const eng = {
-    BlueprintName: m.blueprint.fdname,
+    BlueprintName: m.blueprint.fdName,
     Level: m.blueprint.grade,
     Quality: m.blueprint.quality || 1
   };
@@ -404,7 +404,7 @@ export function toSLEF(buildName, ship) {
 
   // Add bulkheads/armour
   if (ship.bulkheads && ship.bulkheads.m) {
-    // Prefer the symbol (fdname) from ship data if available.
+    // Prefer the symbol (fdName) from ship data if available.
     // Otherwise construct from index using the standard FD naming convention.
     let bulkheadItem;
     if (ship.bulkheads.m.symbol) {

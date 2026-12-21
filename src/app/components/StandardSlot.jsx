@@ -76,7 +76,7 @@ export default class StandardSlot extends TranslatedComponent {
     let m = slot.m;
     let classRating = m.class + m.rating;
     let menu;
-    let validMods = m == null || !Modifications.modules[m.grp] ? [] : (Modifications.modules[m.grp].modifications || []);
+    let validMods = m == null || !Modifications.modules[m.grp] ? [] : (Modifications.modules[m.grp].modifications.map(mod => mod.feature) || []);
     // Check if module has engineering disabled
     let canBeEngineered = m && m.engineering !== false && m.engineering !== 'False';
     if (m && m.name && m.name === 'Guardian Hybrid Power Plant') {
@@ -187,7 +187,7 @@ export default class StandardSlot extends TranslatedComponent {
         <div className={cn('details-container', { warning: warning && warning(slot.m), disabled: m.grp !== 'bh' && !slot.enabled })}>
           <div className={'sz'}>{m.grp == 'bh' ? m.name.charAt(0) : slot.maxClass}</div>
           <div className={'details'}>
-            <div class={'ct'}>
+            <div className={'ct'}>
               <div className={'l'}>{availabilityIcon ? <span onMouseOver={termtip.bind(null, availabilityTip)}
                                                              onMouseOut={tooltip.bind(null, null)}>{availabilityIcon}</span> : ''}
                                    {classRating} {m.getInfo() ? translate(m.ukName) : translate(m.name || m.grp)}{m.mods && Object.keys(m.mods).length > 0 ? <span className='eng-icon'
