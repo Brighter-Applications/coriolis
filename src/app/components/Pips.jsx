@@ -68,6 +68,7 @@ export default class Pips extends TranslatedComponent {
    * @param  {Event} event Keyboard event
    */
   _onKeyDown(event) {
+    if (event.target.matches('input, textarea')) return; // ignore key-down events from form fields
     if (!event.ctrlKey && !event.metaKey) return; // ignore key-down events without the CTRL/CMD modifier depressed
 
     switch (event.keyCode) {
